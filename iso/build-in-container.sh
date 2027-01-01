@@ -40,6 +40,8 @@ lb config noauto \
 # Rootfs overlay from the repo plus the current index.html.
 cp -a "$SRC/iso/package-lists" config/
 cp -a "$SRC/iso/includes.chroot" config/
+# Auto-boot after 3 s instead of waiting forever at the boot menu.
+cp -a "$SRC/iso/bootloaders" config/
 mkdir -p config/includes.chroot/usr/share/discordos
 cp "$SRC/index.html" config/includes.chroot/usr/share/discordos/index.html
 chmod 0755 config/includes.chroot/usr/local/bin/discordos-kiosk
