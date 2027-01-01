@@ -179,11 +179,20 @@ while [ "$t" -lt "$timeout_s" ]; do
 done
 
 if [ "$installed" = 1 ]; then
-  # Let finish-install finish and the installed system boot from the disk.
-  sleep 60
-  shot 90-after-reboot
-  sleep 60
-  shot 91-login-prompt
+  # The postinst marker appears before finish-install, which still runs
+  # update-initramfs and reboots into the installed system (its tty1 launcher
+  # asks 1 = web desktop / 2 = real Discord). Give that time and photograph it.
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 60
+    shot "9$((i % 10))-after-install-${i}min"
+  done
+  # ACPI power button: if the installed system is up, systemd shuts it down
+  # cleanly, so the filesystem is consistent when we mount it below.
+  monitor "system_powerdown" || true
+  for _ in $(seq 1 60); do
+    kill -0 "$(cat "$out/qemu.pid" 2>/dev/null)" 2>/dev/null || break
+    sleep 2
+  done
 else
   shot 99-timeout
   echo "install-test: marker not found within ${timeout_s}s"
@@ -202,8 +211,12 @@ off=$(sfdisk -J "$disk" | python3 -c '
 import json, sys
 p = json.load(sys.stdin)["partitiontable"]["partitions"][0]
 print(int(p["start"]) * 512)')
-"${sudo[@]}" mount -o loop,ro "offset=$off" "$disk" "$mnt" \
-  || "${sudo[@]}" mount -o loop,ro,noload "offset=$off" "$disk" "$mnt"
+# mount(8) does not take "offset=" as a separate option word; losetup is
+# explicit and works on every util-linux version.
+loopdev=$("${sudo[@]}" losetup --find --show --read-only --offset "$off" "$disk")
+"${sudo[@]}" mount -o ro,noload "$loopdev" "$mnt" \
+  || "${sudo[@]}" mount -o ro "$loopdev" "$mnt" \
+  || { echo "FAIL: cannot mount the installed partition"; exit 1; }
 
 fail=0
 check() { # check <description> <command...>
@@ -246,6 +259,7 @@ check "multi-user.target.wants exists" \
   test -d "$mnt/etc/systemd/system/multi-user.target.wants"
 
 "${sudo[@]}" umount "$mnt" || true
+"${sudo[@]}" losetup -d "$loopdev" || true
 rmdir "$mnt" 2>/dev/null || true
 
 if [ "$fail" != 0 ] || [ "$installed" != 1 ]; then
