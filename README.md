@@ -15,6 +15,7 @@ Discord 1.0.0**, который ставится вместе с системо�
 ## Содержание
 
 - [Быстрый старт](#быстрый-старт)
+- [Загрузочный ISO (релиз 3.6.0)](#загрузочный-iso-релиз-360)
 - [Что входит в дистрибутив](#что-входит-в-дистрибутив)
 - [Приложения](#приложения)
 - [Discord](#discord)
@@ -41,6 +42,25 @@ Discord 1.0.0**, который ставится вместе с системо�
 Сервер, сборка и интернет не нужны: страница полностью автономна. Проверка шла через локальный
 HTTP-сервер; при открытии файла с диска (`file://`) всё работает так же, но `localStorage`
 у браузера может быть отдельным для `file://`-страниц.
+
+## Загрузочный ISO (релиз 3.6.0)
+
+Готовый загрузочный образ лежит в релизе **[DiscordOS 3.6.0](https://github.com/Maxim-Metal-Cat/DiscordOS/releases/tag/v3.6.0)**:
+
+- [`DiscordOS-3.6.0-amd64.iso`](https://github.com/Maxim-Metal-Cat/DiscordOS/releases/download/v3.6.0/DiscordOS-3.6.0-amd64.iso) — 612 МиБ,
+  SHA-256 `250611281277b1683c04fbf025c6e7170904d1dc25b701683731497adab6ad52`;
+- [`DiscordOS-3.6.0-amd64.iso.sha256`](https://github.com/Maxim-Metal-Cat/DiscordOS/releases/download/v3.6.0/DiscordOS-3.6.0-amd64.iso.sha256) — контрольная сумма.
+
+База — Debian GNU/Linux 12 (bookworm), ядро Linux 6.1, systemd. Образ грузится с USB на BIOS и UEFI
+(Secure Boot), сам запускается через 3 секунды после включения и открывает этот самый рабочий стол
+на весь экран в Chromium (kiosk). Сеть и установка не нужны.
+
+```bash
+sudo dd if=DiscordOS-3.6.0-amd64.iso of=/dev/sdX bs=4M status=progress oflag=sync
+```
+
+Сборка и загрузка образа проверяются в GitHub Actions (workflow «ISO»): сборка live-build в
+`debian:bookworm` и загрузка полученного ISO в QEMU со скриншотами экрана. Исходники сборки — в папке [`iso/`](iso/).
 
 ## Что входит в дистрибутив
 
