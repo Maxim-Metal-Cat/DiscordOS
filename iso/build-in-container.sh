@@ -12,7 +12,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 apt-get update
 apt-get install -y --no-install-recommends \
-  ca-certificates \
+  ca-certificates curl \
   live-build debootstrap \
   grub-efi-amd64-bin grub-efi-amd64-signed shim-signed mtools \
   isolinux syslinux-common xorriso squashfs-tools
@@ -30,7 +30,8 @@ lb config noauto \
   --bootloaders "syslinux grub-efi" \
   --linux-flavours amd64 \
   --archive-areas "main" \
-  --debian-installer none \
+  --debian-installer live \
+  --debian-installer-gui false \
   --memtest none \
   --iso-application "DiscordOS 6.22 Blurple" \
   --iso-volume "DISCORDOS_6_22" \
@@ -42,9 +43,24 @@ cp -a "$SRC/iso/package-lists" config/
 cp -a "$SRC/iso/includes.chroot" config/
 # Auto-boot after 3 s instead of waiting forever at the boot menu.
 cp -a "$SRC/iso/bootloaders" config/
+cp -a "$SRC/iso/hooks" config/
 mkdir -p config/includes.chroot/usr/share/discordos
 cp "$SRC/index.html" config/includes.chroot/usr/share/discordos/index.html
 chmod 0755 config/includes.chroot/usr/local/bin/discordos-kiosk
+
+# Installer udeb: asks "Install Discord?" after live-installer has copied the
+# system and pkgsel has installed the base packages.
+cp -a "$SRC/iso/installer/discordos-installer" config/discordos-installer
+mkdir -p config/packages.binary
+dpkg-deb --root-owner-group --build config/discordos-installer \
+  config/packages.binary/discordos-installer_1.0_all.udeb
+rm -rf config/discordos-installer
+
+# Real Discord client (official .deb, pinned version and checksum), put into
+# the ISO package pool so the installer can install it without network.
+curl -fsSL -o config/packages.binary/discord_1.0.177_amd64.deb \
+  https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.177/Discord.deb
+echo "fa63dab2d34a6c45060930816adb97d32d224f6d02c0e3900231fa6352b60e71  config/packages.binary/discord_1.0.177_amd64.deb" | sha256sum -c -
 
 # Build; the log goes to the artifact so a failed run can be diagnosed from GitHub.
 set +x

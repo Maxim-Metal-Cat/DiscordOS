@@ -1,0 +1,11 @@
+Package: discordos-installer
+Version: 1.0
+Architecture: all
+Maintainer: DiscordOS <noreply@users.noreply.github.com>
+Depends: cdebconf-udeb, live-installer, di-utils
+Section: debian-installer
+Priority: standard
+Installer-Menu-Item: 7500
+Description: DiscordOS extras: optional Discord desktop client
+ Installs the real Discord desktop client from the installation media when
+ the user ticks "Install Discord" during the installation.

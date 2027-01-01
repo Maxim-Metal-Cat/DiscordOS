@@ -1,0 +1,15 @@
+Template: discordos/install-discord
+Type: boolean
+Default: true
+Description: Install Discord?
+ Tick Yes to install the real Discord desktop client from the
+ installation media. Leave it unticked (No) to skip Discord and
+ install only the DiscordOS desktop.
+
+Template: discordos/install-discord-failed
+Type: note
+Description: Discord could not be installed
+ The installer could not install the Discord package from the
+ installation media. The DiscordOS system itself is installed;
+ after rebooting you can install Discord later with:
+     sudo apt-get install discord

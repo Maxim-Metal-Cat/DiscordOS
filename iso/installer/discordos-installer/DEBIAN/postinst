@@ -1,0 +1,19 @@
+#!/bin/sh
+# d-i menu item 7500: runs after live-installer (6490) and pkgsel (7000),
+# so /target is ready and the CD-ROM repository is configured in its APT.
+set -e
+. /usr/share/debconf/confmodule
+
+db_input high discordos/install-discord || true
+db_go || true
+db_get discordos/install-discord || true
+
+if [ "$RET" = "true" ]; then
+    # The discord .deb sits in the ISO pool; its dependencies are installed
+    # in the live system, so the base packages are already satisfied offline.
+    if ! /bin/in-target apt-get -q -y --no-install-recommends install discord; then
+        db_input critical discordos/install-discord-failed || true
+        db_go || true
+    fi
+fi
+exit 0
