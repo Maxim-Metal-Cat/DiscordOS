@@ -15,44 +15,76 @@ if [ -f /target/etc/lightdm/lightdm.conf ]; then
         /target/etc/lightdm/lightdm.conf || true
 fi
 
+# Name the GRUB menu entry of the installed system "DiscordOS" and give GRUB
+# the DiscordOS background instead of Debian's desktop-base one (grub-installer
+# has already written /etc/default/grub and run update-grub by now).
+grub_set() {
+    if grep -q "^$1=" /target/etc/default/grub; then
+        sed -i "s|^$1=.*|$1=\"$2\"|" /target/etc/default/grub
+    else
+        echo "$1=\"$2\"" >> /target/etc/default/grub
+    fi
+}
+if [ -f /target/etc/default/grub ]; then
+    grub_set GRUB_DISTRIBUTOR DiscordOS
+    if [ -f /target/usr/share/backgrounds/discordos/wallpaper.png ]; then
+        grub_set GRUB_BACKGROUND /usr/share/backgrounds/discordos/wallpaper.png
+    fi
+    in-target env GRUB_DISABLE_OS_PROBER=true update-grub || true
+fi
+
 db_input high discordos/install-discord || true
 db_go || true
 db_get discordos/install-discord || true
 
-if [ "$RET" != "true" ]; then
-    exit 0
-fi
+if [ "$RET" = "true" ]; then
+    # The live image (which live-installer has just copied to /target) already
+    # carries Discord, installed from packages.chroot. "Install Discord?" then
+    # only confirms it from the ISO pool below, so the package is in a clean
+    # "install ok installed" state even if the live copy was damaged. The pool
+    # is unsigned, therefore a trusted local source; apt-cdrom's own "cdrom:"
+    # entry stays untouched.
+    mkdir -p /target/media/cdrom /target/etc/apt/sources.list.d
+    if ! grep -q " /target/media/cdrom " /proc/mounts; then
+        mount -o bind /cdrom /target/media/cdrom || true
+    fi
+    echo "deb [trusted=yes] file:/media/cdrom bookworm main" \
+        > /target/etc/apt/sources.list.d/discordos-cdrom.list
+    in-target apt-get update -q \
+        -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/discordos-cdrom.list \
+        -o Dir::Etc::sourceparts=- \
+        -o APT::Get::List-Cleanup=0 || true
 
-# The discord .deb (plus every package of the live system) is in the ISO pool.
-# That repository is unsigned, so use it as a trusted local source; apt-cdrom's
-# own "cdrom:" entry stays untouched for apt-setup.
-mkdir -p /target/media/cdrom /target/etc/apt/sources.list.d
-if ! grep -q " /target/media/cdrom " /proc/mounts; then
-    mount -o bind /cdrom /target/media/cdrom || true
-fi
-echo "deb [trusted=yes] file:/media/cdrom bookworm main" \
-    > /target/etc/apt/sources.list.d/discordos-cdrom.list
-in-target apt-get update -q \
-    -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/discordos-cdrom.list \
-    -o Dir::Etc::sourceparts=- \
-    -o APT::Get::List-Cleanup=0 || true
+    # The discord package's postinst runs "systemctl reload apparmor", which
+    # always fails inside the installer chroot (systemd is not PID 1 there).
+    # Hide the real systemctl for the duration of the install and put it back.
+    if [ -e /target/usr/bin/systemctl ]; then
+        mv /target/usr/bin/systemctl /target/usr/bin/systemctl.discordos
+        printf '#!/bin/sh\nexit 0\n' > /target/usr/bin/systemctl
+        chmod 0755 /target/usr/bin/systemctl
+        trap 'mv -f /target/usr/bin/systemctl.discordos /target/usr/bin/systemctl' EXIT
+    fi
 
-# The discord package's postinst runs "systemctl reload apparmor", which always
-# fails inside the installer chroot (systemd is not PID 1 there). Hide the real
-# systemctl for the duration of the install and put it back afterwards.
-if [ -e /target/usr/bin/systemctl ]; then
-    mv /target/usr/bin/systemctl /target/usr/bin/systemctl.discordos
-    printf '#!/bin/sh\nexit 0\n' > /target/usr/bin/systemctl
-    chmod 0755 /target/usr/bin/systemctl
-    trap 'mv -f /target/usr/bin/systemctl.discordos /target/usr/bin/systemctl' EXIT
-fi
+    if in-target apt-get -q -y --no-install-recommends install discord; then
+        RESULT=ok
+    else
+        RESULT=failed
+        db_input critical discordos/install-discord-failed || true
+        db_go || true
+    fi
 
-if in-target apt-get -q -y --no-install-recommends install discord; then
-    RESULT=ok
+    # The ISO pool is visible only during the installation.
+    rm -f /target/etc/apt/sources.list.d/discordos-cdrom.list
 else
-    RESULT=failed
-    db_input critical discordos/install-discord-failed || true
-    db_go || true
+    # Discord is part of the live image, so "no" means removing it from the
+    # installed system: the user asked for a DiscordOS without Discord.
+    RESULT=skipped
+    if chroot /target dpkg-query -W -f='${Status}\n' discord 2>/dev/null \
+        | grep -q 'install ok installed'; then
+        in-target apt-get -q -y purge discord \
+            || chroot /target dpkg --purge discord \
+            || RESULT=purge-failed
+    fi
 fi
 
 # Leave a trace in the installed system for the automated install test.

@@ -1,0 +1,11 @@
+PRETTY_NAME="DiscordOS 6.22"
+NAME="DiscordOS"
+VERSION="6.22 (Blurple)"
+VERSION_ID="6.22"
+VERSION_CODENAME=blurple
+DEBIAN_CODENAME=bookworm
+ID=discordos
+ID_LIKE=debian
+HOME_URL="https://github.com/Maxim-Metal-Cat/DiscordOS"
+SUPPORT_URL="https://github.com/Maxim-Metal-Cat/DiscordOS/issues"
+BUG_REPORT_URL="https://github.com/Maxim-Metal-Cat/DiscordOS/issues"
