@@ -27,13 +27,13 @@ lb config noauto \
   --architectures amd64 \
   --initsystem systemd \
   --binary-images iso-hybrid \
-  --bootloaders "isolinux grub-efi" \
+  --bootloaders "syslinux grub-efi" \
   --linux-flavours amd64 \
   --archive-areas "main" \
   --debian-installer none \
   --memtest none \
   --iso-application "DiscordOS 6.22 Blurple" \
-  --iso-volume-label "DISCORDOS_6_22" \
+  --iso-volume "DISCORDOS_6_22" \
   --iso-publisher "DiscordOS" \
   --bootappend-live "boot=live components console=tty0 console=ttyS0,115200"
 
