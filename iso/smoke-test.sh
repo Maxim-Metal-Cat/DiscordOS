@@ -10,6 +10,8 @@ shots="${SMOKE_SHOTS:-18}"
 interval="${SMOKE_INTERVAL:-20}"
 
 mkdir -p "$out"
+# QEMU chdirs to / when daemonised, so every path handed to it must be absolute.
+out=$(cd "$out" && pwd)
 mon="$out/monitor.sock"
 rm -f "$mon"
 
