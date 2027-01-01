@@ -1,6 +1,9 @@
 name: Debug live desktop (serial diagnostics)
 
-on: workflow_dispatch
+on:
+  push:
+    branches: [debug/live-diag]
+  workflow_dispatch
 
 jobs:
   debug:
