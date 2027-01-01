@@ -1,5 +1,8 @@
 #!/bin/sh
 # Tell the Debian installer to load our extra udeb at boot.
+# Hooks run inside binary/, after binary_disk has written .disk/.
 set -e
-echo discordos-installer >> binary/.disk/udeb_include
-chmod 0644 binary/.disk/udeb_include
+test -d .disk
+touch .disk/udeb_include
+grep -qx discordos-installer .disk/udeb_include || echo discordos-installer >> .disk/udeb_include
+chmod 0644 .disk/udeb_include
