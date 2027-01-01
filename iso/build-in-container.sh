@@ -12,7 +12,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 apt-get update
 apt-get install -y --no-install-recommends \
-  ca-certificates curl \
+  ca-certificates curl wget apt-utils cpio \
   live-build debootstrap \
   grub-efi-amd64-bin grub-efi-amd64-signed shim-signed mtools \
   isolinux syslinux-common xorriso squashfs-tools
@@ -41,12 +41,17 @@ lb config noauto \
 # Rootfs overlay from the repo plus the current index.html.
 cp -a "$SRC/iso/package-lists" config/
 cp -a "$SRC/iso/includes.chroot" config/
-# Auto-boot after 3 s instead of waiting forever at the boot menu.
+# Boot menu waits 15 s (syslinux) / 10 s (GRUB): live desktop is selected by
+# default, "Start installer" is one Down press away.
 cp -a "$SRC/iso/bootloaders" config/
 cp -a "$SRC/iso/hooks" config/
 mkdir -p config/includes.chroot/usr/share/discordos
 cp "$SRC/index.html" config/includes.chroot/usr/share/discordos/index.html
-chmod 0755 config/includes.chroot/usr/local/bin/discordos-kiosk
+chmod 0755 config/includes.chroot/usr/local/bin/discordos-kiosk \
+  config/includes.chroot/usr/local/bin/discordos-discord
+# Unattended-install preseed; optional, the interactive installer ignores it.
+mkdir -p config/includes.binary
+cp "$SRC/iso/preseed.cfg" config/includes.binary/preseed.cfg
 
 # Installer udeb: asks "Install Discord?" after live-installer has copied the
 # system and pkgsel has installed the base packages.

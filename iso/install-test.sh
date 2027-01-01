@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# Unattended end-to-end install test: boots the ISO in QEMU, starts the Debian
+# installer with /cdrom/preseed.cfg (typed into the syslinux command line),
+# lets it install DiscordOS + Discord onto a blank 8 GiB disk, then mounts the
+# disk on the host and checks what ended up in the installed system.
+#
+# Usage: iso/install-test.sh <iso> <outdir>
+# Env: INSTALL_TIMEOUT seconds (default 2400), SHOT_INTERVAL seconds (default 30).
+# Needs: qemu-system-x86_64, imagemagick (convert), sfdisk, and sudo if not root.
+set -euo pipefail
+
+iso=$(readlink -f "$1")
+out="$2"
+timeout_s="${INSTALL_TIMEOUT:-2100}"
+shot_every="${SHOT_INTERVAL:-30}"
+# Appended to the installer's kernel command line (boot menu: Down, Tab).
+preseed_args="preseed/file=/cdrom/preseed.cfg auto=true priority=critical"
+
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+mon="$out/monitor.sock"
+disk="$out/disk.img"
+rm -f "$mon" "$disk"
+truncate -s 8G "$disk"
+
+accel=(-accel tcg,thread=multi -cpu max)
+if [ -w /dev/kvm ]; then
+  accel=(-enable-kvm -cpu host)
+  echo "install-test: using KVM"
+else
+  echo "install-test: /dev/kvm not writable, using TCG software emulation (slow)"
+fi
+
+qemu-system-x86_64 \
+  -m 2048 -smp 2 "${accel[@]}" \
+  -drive "file=$disk,format=raw,if=ide" \
+  -cdrom "$iso" -boot "order=c,once=d" \
+  -display none -vga std \
+  -monitor "unix:$mon,server,nowait" \
+  -serial "file:$out/serial.log" \
+  -daemonize -pidfile "$out/qemu.pid"
+
+# monitor <hmp command>...: each argument is one HMP command line.
+monitor() {
+  python3 - "$mon" "$@" <<'PY'
+import os, socket, sys, time
+delay = float(os.environ.get("MON_DELAY", "0.3"))
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(5)
+s.connect(sys.argv[1])
+time.sleep(0.3)
+def drain():
+    try:
+        s.recv(65536)
+    except Exception:
+        pass
+drain()
+for cmd in sys.argv[2:]:
+    s.sendall((cmd + "\n").encode())
+    time.sleep(delay)
+    drain()
+s.close()
+PY
+}
+
+# type_text <text>: sends characters as QEMU sendkey names (a-z, space, / . =).
+type_text() {
+  local text="$1" ch name arg i
+  local -a args=()
+  for ((i = 0; i < ${#text}; i++)); do
+    ch="${text:i:1}"
+    case "$ch" in
+      ' ') name=spc ;;
+      '/') name=slash ;;
+      .) name=dot ;;
+      =) name=equal ;;
+      *) name="$ch" ;;
+    esac
+    args+=("sendkey $name")
+  done
+  MON_DELAY=0.08 monitor "${args[@]}"
+}
+
+shot() {
+  monitor "screendump $out/$1.ppm"
+  for _ in 1 2 3 4 5; do
+    [ -s "$out/$1.ppm" ] && break
+    sleep 1
+  done
+  if [ -s "$out/$1.ppm" ]; then
+    convert "$out/$1.ppm" "$out/$1.png" 2>/dev/null || true
+    rm -f "$out/$1.ppm"
+  fi
+}
+
+installed=0
+t=0
+shots=0
+while [ "$t" -lt "$timeout_s" ]; do
+  if [ "$t" -eq 3 ]; then
+    # Boot menu is on screen: pick "Start installer" and extend its cmdline.
+    shot 00-boot-menu
+    monitor "sendkey down"
+    sleep 1
+    monitor "sendkey tab"
+    sleep 1
+    type_text " $preseed_args"
+    shot 01-installer-cmdline
+    monitor "sendkey ret"
+    echo "install-test: started installer with preseed args"
+  elif [ "$t" -gt 3 ] && [ $((t % shot_every)) -eq 0 ]; then
+    shots=$((shots + 1))
+    shot "$(printf 'install-%02d' "$shots")"
+    # The postinst writes /var/log/discordos-installer.log with this marker.
+    if LC_ALL=C grep -a -q -m1 DISCORDOS_INSTALL_DONE "$disk"; then
+      installed=1
+      echo "install-test: install marker found on disk at ${t}s"
+      break
+    fi
+  fi
+  sleep 1
+  t=$((t + 1))
+done
+
+if [ "$installed" = 1 ]; then
+  # Let finish-install finish and the installed system boot from the disk.
+  sleep 60
+  shot 90-after-reboot
+  sleep 60
+  shot 91-login-prompt
+else
+  shot 99-timeout
+  echo "install-test: marker not found within ${timeout_s}s"
+fi
+
+monitor quit || true
+sleep 2
+kill "$(cat "$out/qemu.pid")" 2>/dev/null || true
+rm -f "$mon" "$out/qemu.pid"
+
+# ---- inspect the installed system on the host ----
+if [ "$(id -u)" = 0 ]; then sudo=(); else sudo=(sudo); fi
+mnt="$out/mnt"
+mkdir -p "$mnt"
+off=$(sfdisk -J "$disk" | python3 -c '
+import json, sys
+p = json.load(sys.stdin)["partitiontable"]["partitions"][0]
+print(int(p["start"]) * 512)')
+"${sudo[@]}" mount -o loop,ro "offset=$off" "$disk" "$mnt" \
+  || "${sudo[@]}" mount -o loop,ro,noload "offset=$off" "$disk" "$mnt"
+
+fail=0
+check() { # check <description> <command...>
+  local desc="$1"; shift
+  if "${sudo[@]}" "$@" >/dev/null 2>&1; then
+    echo "PASS: $desc"
+  else
+    echo "FAIL: $desc"
+    fail=1
+  fi
+}
+
+echo "---- /var/log/discordos-installer.log ----"
+"${sudo[@]}" cat "$mnt/var/log/discordos-installer.log" || true
+echo "---- checks ----"
+check "log says discordos-installer: ok" \
+  grep -aq '^discordos-installer: ok$' "$mnt/var/log/discordos-installer.log"
+check "dpkg: discord installed" \
+  awk -v RS= '/^Package: discord$/ && /Status: install ok installed/' "$mnt/var/lib/dpkg/status"
+check "discord.list is non-empty" \
+  test -s "$mnt/var/lib/dpkg/info/discord.list"
+check "/usr/bin/discord symlink exists" test -L "$mnt/usr/bin/discord"
+check "/usr/share/discord/discord exists" test -f "$mnt/usr/share/discord/discord"
+check "systemctl was restored (ELF, not the install stub)" \
+  sh -c '! head -c 2 "$1" | grep -q "#!"' sh "$mnt/usr/bin/systemctl"
+check "installed system has the DiscordOS kiosk launcher" \
+  test -x "$mnt/usr/local/bin/discordos-kiosk"
+check "installed system has the real Discord launcher" \
+  test -x "$mnt/usr/local/bin/discordos-discord"
+check "installed system has the tty1 choice script" \
+  test -f "$mnt/etc/profile.d/zz-discordos-kiosk.sh"
+check "installed system has /usr/share/discordos/index.html" \
+  test -s "$mnt/usr/share/discordos/index.html"
+check "user discordos exists" \
+  grep -aq '^discordos:' "$mnt/etc/passwd"
+check "GRUB is installed" test -s "$mnt/boot/grub/grub.cfg"
+check "kernel is installed" \
+  sh -c 'ls "$1"/boot/vmlinuz-* >/dev/null 2>&1' sh "$mnt"
+check "multi-user.target.wants exists" \
+  test -d "$mnt/etc/systemd/system/multi-user.target.wants"
+
+"${sudo[@]}" umount "$mnt" || true
+rmdir "$mnt" 2>/dev/null || true
+
+if [ "$fail" != 0 ] || [ "$installed" != 1 ]; then
+  echo "install-test: FAILED"
+  exit 1
+fi
+echo "install-test: PASSED"

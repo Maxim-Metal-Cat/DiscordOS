@@ -82,3 +82,38 @@ jobs:
           name: iso-boot-screenshots
           path: shots/
           retention-days: 14
+
+  install-test:
+    name: Install DiscordOS to disk unattended (QEMU) and check the result
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: discordos-6.22-amd64-iso
+          path: out
+
+      - name: Install QEMU, ImageMagick and fdisk
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-system-x86 imagemagick fdisk
+
+      - name: Install to a blank disk with preseed.cfg and verify it
+        run: |
+          set -o pipefail
+          mkdir -p install-out
+          bash iso/install-test.sh out/DiscordOS-6.22-amd64.iso install-out \
+            2>&1 | tee install-out/verify.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iso-install-test
+          path: |
+            install-out/*.png
+            install-out/serial.log
+            install-out/verify.log
+          retention-days: 14

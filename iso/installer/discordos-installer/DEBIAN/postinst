@@ -1,6 +1,6 @@
 #!/bin/sh
-# d-i menu item 7500: runs after live-installer (6490) and pkgsel (7000),
-# so /target is ready and the CD-ROM repository is configured in its APT.
+# d-i menu item 7500: runs after live-installer (6490) and grub-installer (7400),
+# when /target holds the copied DiscordOS system.
 set -e
 . /usr/share/debconf/confmodule
 
@@ -8,12 +8,48 @@ db_input high discordos/install-discord || true
 db_go || true
 db_get discordos/install-discord || true
 
-if [ "$RET" = "true" ]; then
-    # The discord .deb sits in the ISO pool; its dependencies are installed
-    # in the live system, so the base packages are already satisfied offline.
-    if ! /bin/in-target apt-get -q -y --no-install-recommends install discord; then
-        db_input critical discordos/install-discord-failed || true
-        db_go || true
-    fi
+if [ "$RET" != "true" ]; then
+    exit 0
 fi
+
+# The discord .deb (plus every package of the live system) is in the ISO pool.
+# That repository is unsigned, so use it as a trusted local source; apt-cdrom's
+# own "cdrom:" entry stays untouched for apt-setup.
+mkdir -p /target/media/cdrom /target/etc/apt/sources.list.d
+if ! grep -q " /target/media/cdrom " /proc/mounts; then
+    mount -o bind /cdrom /target/media/cdrom || true
+fi
+echo "deb [trusted=yes] file:/media/cdrom bookworm main" \
+    > /target/etc/apt/sources.list.d/discordos-cdrom.list
+in-target apt-get update -q \
+    -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/discordos-cdrom.list \
+    -o Dir::Etc::sourceparts=- \
+    -o APT::Get::List-Cleanup=0 || true
+
+# The discord package's postinst runs "systemctl reload apparmor", which always
+# fails inside the installer chroot (systemd is not PID 1 there). Hide the real
+# systemctl for the duration of the install and put it back afterwards.
+if [ -e /target/usr/bin/systemctl ]; then
+    mv /target/usr/bin/systemctl /target/usr/bin/systemctl.discordos
+    printf '#!/bin/sh\nexit 0\n' > /target/usr/bin/systemctl
+    chmod 0755 /target/usr/bin/systemctl
+    trap 'mv -f /target/usr/bin/systemctl.discordos /target/usr/bin/systemctl' EXIT
+fi
+
+if in-target apt-get -q -y --no-install-recommends install discord; then
+    RESULT=ok
+else
+    RESULT=failed
+    db_input critical discordos/install-discord-failed || true
+    db_go || true
+fi
+
+# Leave a trace in the installed system for the automated install test.
+mkdir -p /target/var/log
+{
+    echo "discordos-installer: $RESULT"
+    chroot /target dpkg-query -W -f='${Package} ${Version} ${Status}\n' discord 2>/dev/null || true
+    echo "DISCORDOS_INSTALL_DONE"
+} > /target/var/log/discordos-installer.log
+sync
 exit 0
