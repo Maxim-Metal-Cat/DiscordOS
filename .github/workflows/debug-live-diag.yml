@@ -98,7 +98,7 @@ jobs:
               send(line + '\r', 3)
           pump(8)
           print('DIAG DONE')
-PY
+          PY
           tail -n 400 /tmp/dbg/diag.txt
           kill "$(cat /tmp/dbg/qemu.pid)" 2>/dev/null || true
       - uses: actions/upload-artifact@v4
