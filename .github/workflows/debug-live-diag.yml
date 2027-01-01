@@ -17,8 +17,9 @@ jobs:
           mkdir -p /tmp/dbg/iso
           gh run download 53175827242 -R "$GITHUB_REPOSITORY" -n discordos-6.22-amd64-iso -D /tmp/dbg/iso
           ls -l /tmp/dbg/iso
-          apt-get install -y -q expect >/dev/null 2>&1 || true
-          command -v expect || echo "no expect"
+          sudo apt-get update -q >/dev/null 2>&1 || true
+          sudo apt-get install -y -q qemu-system-x86 >/dev/null 2>&1
+          command -v qemu-system-x86_64
       - name: Boot ISO and collect diagnostics over serial console
         run: |
           set -x
@@ -92,6 +93,8 @@ jobs:
           echo ===XRANDR===; DISPLAY=:0 xrandr 2>&1 | head -10
           echo ===LIGHTDM===; tail -n 60 /var/log/lightdm/lightdm.log 2>&1
           echo ===SEATLOG===; ls /var/log/lightdm/ 2>&1; tail -n 40 /var/log/lightdm/seat0-greeter.log 2>&1; tail -n 60 /var/log/lightdm/x-0-greeter.log 2>&1
+          echo ===GSET===; gsettings get org.cinnamon.desktop.background picture-uri; gsettings get org.gnome.desktop.background picture-uri; gsettings get org.cinnamon app-menu-icon-name; ls /usr/share/backgrounds/ /usr/share/backgrounds/linuxmint 2>&1
+          echo ===DMESG===; dmesg | tail -25
           echo ===DONE_DIAG===
           '''
           for line in cmds.strip().split('\n'):
