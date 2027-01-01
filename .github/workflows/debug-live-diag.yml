@@ -1,4 +1,4 @@
-name: Debug live desktop (serial diagnostics)
+name: Debug live desktop (serial diagnostics v2)
 
 on:
   push:
@@ -8,103 +8,172 @@ on:
 jobs:
   debug:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
-      - name: Download ISO of run 53175827242
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Prepare
         run: |
-          mkdir -p /tmp/dbg/iso
+          rm -rf /tmp/dbg && mkdir -p /tmp/dbg/iso
           gh run download 53175827242 -R "$GITHUB_REPOSITORY" -n discordos-6.22-amd64-iso -D /tmp/dbg/iso
           ls -l /tmp/dbg/iso
           sudo apt-get update -q >/dev/null 2>&1 || true
           sudo apt-get install -y -q qemu-system-x86 >/dev/null 2>&1
           command -v qemu-system-x86_64
-      - name: Boot ISO and collect diagnostics over serial console
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Write diagnostic script
         run: |
-          set -x
-          iso=$(ls /tmp/dbg/iso/*.iso | head -1)
-          rm -f /tmp/dbg/serial.sock
-          qemu-system-x86_64 \
-            -m 3072 -smp 2 -accel tcg,thread=multi -cpu max \
-            -cdrom "$iso" -boot d -no-reboot \
-            -display none -vga std \
-            -serial unix:/tmp/dbg/serial.sock,server=on,wait=off \
-            -daemonize -pidfile /tmp/dbg/qemu.pid
-          python3 - <<'PY' > /tmp/dbg/diag.txt 2>&1 || true
-          import socket, time, sys, re
-          s = socket.socket(socket.AF_UNIX)
-          for i in range(60):
+          cat > /tmp/dbg/diag.sh <<'EOS'
+          #!/bin/bash
+          exec > /dev/ttyS0 2>&1
+          echo ===DIAG_START===
+          date; uptime
+          ps -eo pid,user,pcpu,pmem,args --sort=-pcpu | head -30
+          echo ===XSESSION_ERRORS===
+          ls -la /home/user/.xsession-errors* 2>&1
+          tail -n 200 /home/user/.xsession-errors 2>&1
+          echo ===CINNAMON_DIR===
+          ls -la /home/user/.cinnamon 2>&1
+          echo ===XORGLOG===
+          grep -nE '\((EE|WW)\)|glx|GLX|DRI|swrast|llvmpipe|clutter|cogl|modesetting' /var/log/Xorg.0.log 2>&1 | head -60
+          echo ===GLXINFO===
+          DISPLAY=:0 XAUTHORITY=/home/user/.Xauthority LIBGL_DEBUG=verbose glxinfo -B 2>&1 | head -40
+          echo ===XRANDR===
+          DISPLAY=:0 XAUTHORITY=/home/user/.Xauthority xrandr 2>&1 | head -8
+          echo ===GSET===
+          DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus gsettings get org.cinnamon.desktop.background picture-uri 2>&1
+          DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus gsettings get org.gnome.desktop.background picture-uri 2>&1
+          DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus gsettings get org.cinnamon app-menu-icon-name 2>&1
+          echo ===DMESG===
+          dmesg | grep -iE 'muffin|cinnamon|cogl|clutter|drm|bochs|vga|fb0|overlay' | tail -30
+          echo ===LIGHTDMLOG===
+          tail -n 40 /var/log/lightdm/lightdm.log 2>&1
+          echo ===DIAG_END===
+          EOS
+          sed -i 's/^          //' /tmp/dbg/diag.sh
+          base64 -w0 /tmp/dbg/diag.sh > /tmp/dbg/diag.b64
+          wc -c /tmp/dbg/diag.sh /tmp/dbg/diag.b64
+      - name: Boot ISO with init=/bin/bash and collect diagnostics
+        run: |
+          python3 - <<'PY' > /tmp/dbg/run.log 2>&1 || true
+          import os, re, socket, subprocess, sys, time
+          iso = [f"/tmp/dbg/iso/{f}" for f in os.listdir("/tmp/dbg/iso") if f.endswith(".iso")][0]
+          diag_b64 = open("/tmp/dbg/diag.b64").read().strip()
+          mon_path = "/tmp/dbg/mon.sock"
+          ser_path = "/tmp/dbg/ser.sock"
+          for p in (mon_path, ser_path):
+              if os.path.exists(p): os.unlink(p)
+          qemu = subprocess.Popen([
+              "qemu-system-x86_64", "-m", "3072", "-smp", "2",
+              "-accel", "tcg,thread=multi", "-cpu", "max",
+              "-cdrom", iso, "-boot", "d", "-no-reboot",
+              "-display", "none", "-vga", "std",
+              "-monitor", f"unix:{mon_path},server,nowait",
+              "-serial", f"unix:{ser_path},server=on,wait=off",
+          ])
+          # monitor connection
+          mon = None
+          for _ in range(120):
               try:
-                  s.connect('/tmp/dbg/serial.sock'); break
+                  mon = socket.socket(socket.AF_UNIX); mon.connect(mon_path); break
               except Exception:
                   time.sleep(1)
-          s.setblocking(False)
-          buf = b''
+          mon.settimeout(2)
+          time.sleep(0.5)
+          try: mon.recv(65536)
+          except Exception: pass
+          def hmp(cmd, delay=0.25):
+              mon.sendall((cmd + "\n").encode()); time.sleep(delay)
+              try: mon.recv(65536)
+              except Exception: pass
+          def key(name, delay=0.06):
+              hmp(f"sendkey {name}", delay)
+          justin = os.path.join("/tmp/dbg", "peek.ppm")
+          def ppm_size():
+              hmp("screendump " + justin, 0.4)
+              try:
+                  with open(justin, "rb") as f: head = f.read(40)
+                  return b" ".join(head.split()[1:3])
+              except Exception: return b""
+          # wait for the syslinux vesamenu to be displayed
+          prev = b""; ready = False
+          t0 = time.time()
+          while time.time() - t0 < 120:
+              cur = ppm_size()
+              if cur and cur != b"720 400" and cur == prev:
+                  ready = True; break
+              prev = cur; time.sleep(0.7)
+          print("menu ready:", ready, "size:", prev, flush=True)
+          time.sleep(0.5)
+          key("tab"); time.sleep(1.0)
+          for ch in " init=/bin/bash":
+              name = "space" if ch == " " else ("shift-" + ch.lower() if ch.isupper() else ch)
+              key(name, 0.07)
+          time.sleep(0.5)
+          key("ret", 0.2)
+          # serial socket
+          ser = None
+          out = open("/tmp/dbg/serial.txt", "wb")
+          for _ in range(120):
+              try:
+                  ser = socket.socket(socket.AF_UNIX); ser.connect(ser_path); break
+              except Exception:
+                  time.sleep(1)
+          ser.setblocking(False)
+          buf = b""
           def pump(t):
               global buf
               end = time.time() + t
               while time.time() < end:
                   try:
-                      d = s.recv(65536)
-                      if not d: break
-                      buf += d
-                      sys.stdout.write(d.decode(errors='replace')); sys.stdout.flush()
+                      d = ser.recv(65536)
+                      if d:
+                          out.write(d); out.flush(); buf += d
+                      else:
+                          time.sleep(0.2)
                   except BlockingIOError:
                       time.sleep(0.2)
                   except Exception:
                       time.sleep(0.2)
           def wait_for(pat, timeout):
-              global buf
               end = time.time() + timeout
               while time.time() < end:
                   pump(1)
-                  if re.search(pat.encode(), buf):
-                      return True
+                  if re.search(pat, buf): return True
               return False
-          def send(cmd, wait=1):
-              s.sendall(cmd.encode())
-              pump(wait)
-          def reject_login():
-              global buf
-              buf = b''
-              if not wait_for(r'login:', 300):
-                  print('NO LOGIN PROMPT'); return False
-              send('user\r', 6)
-              if re.search(rb'Password:', buf):
-                  send('\r', 4)
-              if re.search(rb'assword|incorrect', buf):
-                  print('password prompt appeared')
-              pump(3)
-              send('\r', 1)
-              send('echo II_AM_IN_$(id -u)\r', 4)
-              return b'II_AM_IN_' in buf
-          ok = reject_login()
-          if not ok:
-              print('==== trying root ====')
-              reject_login()
-          cmds = r'''
-          echo ===ID===; id
-          echo ===UPTIME===; uptime
-          echo ===PS===; ps -eo pid,user,pcpu,pmem,args --sort=-pcpu | head -40
-          echo ===XSESS===; ls -la ~/.xsession-errors* 2>&1; tail -n 120 ~/.xsession-errors 2>&1
-          echo ===XORGLOG===; grep -nE "\((EE|WW)\)|glx|GLX|DRI|modesetting|swrast|llvmpipe|clutter|cogl" /var/log/Xorg.0.log 2>&1 | head -60
-          echo ===GLXINFO===; DISPLAY=:0 LIBGL_DEBUG=verbose glxinfo -B 2>&1 | head -40
-          echo ===XRANDR===; DISPLAY=:0 xrandr 2>&1 | head -10
-          echo ===LIGHTDM===; tail -n 60 /var/log/lightdm/lightdm.log 2>&1
-          echo ===SEATLOG===; ls /var/log/lightdm/ 2>&1; tail -n 40 /var/log/lightdm/seat0-greeter.log 2>&1; tail -n 60 /var/log/lightdm/x-0-greeter.log 2>&1
-          echo ===GSET===; gsettings get org.cinnamon.desktop.background picture-uri; gsettings get org.gnome.desktop.background picture-uri; gsettings get org.cinnamon app-menu-icon-name; ls /usr/share/backgrounds/ /usr/share/backgrounds/linuxmint 2>&1
-          echo ===DMESG===; dmesg | tail -25
-          echo ===DONE_DIAG===
-          '''
-          for line in cmds.strip().split('\n'):
-              send(line + '\r', 3)
-          pump(8)
-          print('DIAG DONE')
+          up = wait_for(rb"bash-\d", 420)
+          print("bash prompt:", up, flush=True)
+          def send(cmd, wait=1.0):
+              for i in range(0, len(cmd), 64):
+                  ser.sendall(cmd[i:i+64].encode()); time.sleep(0.01)
+              ser.sendall(b"\r"); pump(wait)
+          cmds = [
+              "mount -t proc proc /proc",
+              "mount -t sysfs sys /sys",
+              "mount -t devtmpfs dev /dev",
+              "mount -t tmpfs tmpfs /run",
+              "mount -o remount,rw /",
+              "echo root:dbg123 | chpasswd",
+              "echo user:dbg123 | chpasswd",
+              "mkdir -p /etc/lightdm/lightdm.conf.d",
+              "printf '[Seat:*]\\nautologin-user=user\\nautologin-user-timeout=0\\nautologin-session=cinnamon\\n' > /etc/lightdm/lightdm.conf.d/99-dbg.conf",
+              "echo " + diag_b64 + " | base64 -d > /usr/local/bin/diag.sh",
+              "chmod +x /usr/local/bin/diag.sh",
+              "printf '[Unit]\\nDescription=diag\\nAfter=graphical.target\\n[Service]\\nType=oneshot\\nExecStart=/bin/sh -c \\'sleep 300; /usr/local/bin/diag.sh\\'\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/diag.service",
+              "ln -sf /etc/systemd/system/diag.service /etc/systemd/system/multi-user.target.wants/diag.service",
+              "echo SETUP_DONE; /sbin/init",
+          ]
+          for c in cmds:
+              send(c, 1.5 if len(c) < 200 else 3.0)
+          done = wait_for(rb"===DIAG_END===", 720)
+          print("diag end:", done, flush=True)
+          pump(5)
+          out.close()
+          qemu.kill()
           PY
-          tail -n 400 /tmp/dbg/diag.txt
-          kill "$(cat /tmp/dbg/qemu.pid)" 2>/dev/null || true
+          tail -c 20000 /tmp/dbg/run.log
+          wc -c /tmp/dbg/serial.txt
+          tail -c 60000 /tmp/dbg/serial.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: live-diag
-          path: /tmp/dbg/diag.txt
+          name: live-diag2
+          path: /tmp/dbg/serial.txt
