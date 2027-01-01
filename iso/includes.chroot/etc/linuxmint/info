@@ -1,0 +1,10 @@
+RELEASE=6.22
+CODENAME=blurple
+EDITION="Cinnamon"
+DESCRIPTION="DiscordOS 6.22 Blurple"
+DESKTOP=Gnome
+TOOLKIT=GTK
+NEW_FEATURES_URL=None
+RELEASE_NOTES_URL=https://github.com/Maxim-Metal-Cat/DiscordOS/releases
+USER_GUIDE_URL=https://github.com/Maxim-Metal-Cat/DiscordOS
+GRUB_TITLE=DiscordOS 6.22

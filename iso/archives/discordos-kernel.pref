@@ -1,0 +1,5 @@
+# DiscordOS boots the 6.12 LTS kernel of Debian bookworm-backports instead of
+# the 6.1 kernel that bookworm ships.
+Package: linux-image-amd64
+Pin: release n=bookworm-backports
+Pin-Priority: 990

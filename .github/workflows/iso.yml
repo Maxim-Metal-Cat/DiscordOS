@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build bootable ISO (Debian bookworm + XFCE)
+    name: Build bootable ISO (Debian bookworm + Linux Mint Cinnamon)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

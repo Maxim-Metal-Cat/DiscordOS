@@ -38,10 +38,12 @@ lb config noauto \
   --iso-publisher "DiscordOS" \
   --bootappend-live "boot=live components console=tty0 console=ttyS0,115200"
 
-# Root filesystem: Debian bookworm + XFCE (iso/package-lists), then the
-# DiscordOS branding overlay (iso/includes.chroot: wallpaper, /etc/os-release,
-# live hostname/user name, XFCE panel and backdrop, lightdm greeter).
+# Root filesystem: Debian bookworm + Linux Mint "faye" packages for a Cinnamon
+# desktop (iso/package-lists, iso/archives), then the DiscordOS branding overlay
+# (iso/includes.chroot: wallpaper, /etc/os-release, live hostname/user name,
+# Cinnamon menu icon, slick-greeter screen).
 cp -a "$SRC/iso/package-lists" config/
+cp -a "$SRC/iso/archives" config/
 cp -a "$SRC/iso/includes.chroot" config/includes.chroot
 # Boot menu waits 15 s (syslinux) / 10 s (GRUB): live desktop is selected by
 # default; the menu is Live, Live fail-safe, Start installer.
@@ -68,6 +70,22 @@ curl -fsSL -o config/packages.chroot/discord_1.0.177_amd64.deb \
   https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.177/Discord.deb
 echo "fa63dab2d34a6c45060930816adb97d32d224f6d02c0e3900231fa6352b60e71  config/packages.chroot/discord_1.0.177_amd64.deb" | sha256sum -c -
 cp config/packages.chroot/discord_1.0.177_amd64.deb config/packages.binary/
+
+# Kernel 6.12 LTS from Debian bookworm-backports. The live image gets it by
+# version from the pin in iso/archives/discordos-kernel.pref; the installer
+# (base-installer) has no backports mirror, so the same two packages also go
+# into the ISO package pool: with them in pool/main the installer picks
+# 6.12.95 over bookworm's 6.1 kernel.
+KERNEL=6.12.95-1~bpo12+1
+for deb in "linux-image-amd64_${KERNEL}_amd64.deb" \
+           "linux-image-6.12.95+deb12-amd64_${KERNEL}_amd64.deb"; do
+  curl -fsSL -o "config/packages.binary/$deb" \
+    "http://deb.debian.org/debian/pool/main/l/linux-signed-amd64/$deb"
+done
+sha256sum -c - <<SUMS
+4f440c12df7999107660c2f7140defeceab9142cf1cbc19b34679bc53a5eb70d  config/packages.binary/linux-image-amd64_${KERNEL}_amd64.deb
+5e524b782be67cb0d6a2e7b51816a2ac519e573ef7324b9a63a4124365653ecc  config/packages.binary/linux-image-6.12.95+deb12-amd64_${KERNEL}_amd64.deb
+SUMS
 
 # Build; the log goes to the artifact so a failed run can be diagnosed from GitHub.
 set +x

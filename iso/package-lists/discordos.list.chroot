@@ -2,19 +2,21 @@
 # installer copies to the disk, so everything the desktop needs is here.
 # These packages also form the local package pool the installer takes Discord from.
 
-## Desktop: standard XFCE on X11 with lightdm
-desktop-base
+## Desktop: Linux Mint style Cinnamon (Linux Mint "faye" packages on Debian
+## bookworm) on X11 with lightdm and slick-greeter
 lightdm
-xfce4
-xfce4-terminal
-mousepad
-ristretto
-thunar
-thunar-volman
-thunar-archive-plugin
-xfce4-notifyd
-xfce4-power-manager
-xfce4-pulseaudio-plugin
+slick-greeter
+lightdm-settings
+cinnamon
+cinnamon-common
+cinnamon-session
+cinnamon-control-center
+cinnamon-screensaver
+nemo
+nemo-fileroller
+nemo-emblems
+gnome-terminal
+gnome-keyring
 pulseaudio
 network-manager
 network-manager-gnome
@@ -22,12 +24,56 @@ xserver-xorg
 dbus-x11
 sudo
 
+## Linux Mint look and feel: themes, icons, cursors, artwork, Cinnamon menu
+mint-info-cinnamon
+mint-artwork
+mint-themes
+mint-y-icons
+mint-x-icons
+mint-cursor-themes
+mint-translations
+mint-common
+linuxmint-keyring
+
+## Linux Mint tools (Update Manager, Software Manager, settings, snapshots)
+aptkit
+captain
+mint-mirrors
+mintsystem
+mintsources
+mintupdate
+mintinstall
+mintbackup
+mintreport
+mintlocale
+mintstick
+timeshift
+bulky
+folder-color-switcher
+inxi
+command-not-found
+
+## XApps and the X-Apps applications
+xapps-common
+python3-xapp
+gir1.2-xapp-1.0
+xdg-desktop-portal-xapp
+xed
+xviewer
+xreader
+xplayer
+pix
+
 ## Browser
 chromium
 
 ## Fonts
 fonts-dejavu-core
 fonts-liberation
+
+## Tools the build hook uses to compile the GSettings override and icon cache
+libglib2.0-bin
+gtk-update-icon-cache
 
 ## Runtime libraries of the official Discord .deb (1.0.177), so that its
 ## dependencies resolve offline from the installation media

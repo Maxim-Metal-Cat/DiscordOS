@@ -1,0 +1,12 @@
+# DiscordOS branding on top of the Linux Mint look (mint-artwork.gschema.override).
+# The "z-" prefix makes glib-compile-schemas load this file last.
+
+[org.gnome.desktop.background]
+picture-uri='file:///usr/share/backgrounds/discordos/wallpaper.png'
+
+[org.cinnamon.desktop.background]
+picture-uri='file:///usr/share/backgrounds/discordos/wallpaper.png'
+
+[org.cinnamon]
+app-menu-icon-name='discordos'
+system-icon='discordos'
