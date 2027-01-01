@@ -14,10 +14,9 @@ out="$2"
 timeout_s="${INSTALL_TIMEOUT:-2100}"
 shot_every="${SHOT_INTERVAL:-30}"
 # Appended to the "Start installer" kernel command line (3rd menu entry, so
-# Down, Down, Tab). ttyS0 comes first and tty0 last: the kernel log goes to
-# both, but /dev/console stays the VGA terminal, so the installer UI is still
-# what the screenshots show.
-preseed_args="preseed/file=/cdrom/preseed.cfg auto=true priority=critical console=ttyS0,115200 console=tty0"
+# Down, Down, Tab). No console= here: with a serial console in the cmdline
+# debian-installer moves its whole UI to it and the VGA screenshots go blank.
+preseed_args="preseed/file=/cdrom/preseed.cfg auto=true priority=critical"
 
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
@@ -139,12 +138,13 @@ else
   exit 1
 fi
 
-# The installer entry has no serial console by default, so the args we typed
-# add one; the kernel echoes its command line there. Without preseed args the
-# install would wait at the first question for half an hour, so stop early.
+# preseed.cfg's early_command writes this marker to the serial port; it only
+# appears if the installer really fetched and parsed the preseed file via the
+# kernel args we typed. Without it the install would wait at the first
+# question for half an hour (until INSTALL_TIMEOUT), so stop early instead.
 cmdline_ok=0
-for _ in $(seq 1 180); do
-  if LC_ALL=C grep -aq 'Kernel command line:.*preseed/file=' "$out/serial.log" 2>/dev/null; then
+for _ in $(seq 1 240); do
+  if LC_ALL=C grep -aq 'DISCORDOS_PRESEED_OK' "$out/serial.log" 2>/dev/null; then
     cmdline_ok=1
     break
   fi
@@ -152,13 +152,13 @@ for _ in $(seq 1 180); do
 done
 if [ "$cmdline_ok" != 1 ]; then
   shot 02-no-preseed-args
-  echo "install-test: preseed args did not reach the kernel"
+  echo "install-test: preseed file was not applied (no marker on the serial port)"
   monitor quit || true
   sleep 2
   kill "$(cat "$out/qemu.pid" 2>/dev/null)" 2>/dev/null || true
   exit 1
 fi
-echo "install-test: installer booted with preseed args"
+echo "install-test: installer read the preseed file"
 
 installed=0
 t=0
