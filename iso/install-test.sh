@@ -66,7 +66,7 @@ s.close()
 PY
 }
 
-# type_text <text>: sends characters as QEMU sendkey names (a-z, space, / . =).
+# type_text <text>: sends characters as QEMU sendkey names (a-z, A-Z, space, / . = ,).
 type_text() {
   local text="$1" ch name arg i
   local -a args=()
@@ -78,6 +78,7 @@ type_text() {
       .) name=dot ;;
       =) name=equal ;;
       ,) name=comma ;;
+      [A-Z]) name="shift-${ch,,}" ;;
       *) name="$ch" ;;
     esac
     args+=("sendkey $name")
@@ -134,7 +135,7 @@ else
   echo "install-test: boot menu not detected"
   monitor quit || true
   sleep 2
-  kill "$(cat "$out/qemu.pid")" 2>/dev/null || true
+  kill "$(cat "$out/qemu.pid" 2>/dev/null)" 2>/dev/null || true
   exit 1
 fi
 
@@ -154,7 +155,7 @@ if [ "$cmdline_ok" != 1 ]; then
   echo "install-test: preseed args did not reach the kernel"
   monitor quit || true
   sleep 2
-  kill "$(cat "$out/qemu.pid")" 2>/dev/null || true
+  kill "$(cat "$out/qemu.pid" 2>/dev/null)" 2>/dev/null || true
   exit 1
 fi
 echo "install-test: installer booted with preseed args"
@@ -190,7 +191,7 @@ fi
 
 monitor quit || true
 sleep 2
-kill "$(cat "$out/qemu.pid")" 2>/dev/null || true
+kill "$(cat "$out/qemu.pid" 2>/dev/null)" 2>/dev/null || true
 rm -f "$mon" "$out/qemu.pid"
 
 # ---- inspect the installed system on the host ----
