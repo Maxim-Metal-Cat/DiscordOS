@@ -288,7 +288,7 @@ check "Cinnamon menu uses the DiscordOS icon" \
   grep -aq '"default": "discordos"' \
     "$mnt/usr/share/cinnamon/applets/menu@cinnamon.org/settings-override.json"
 check "Linux Mint repo is kept in the installed system" \
-  grep -aq 'packages.linuxmint.com faye main' "$mnt/etc/apt/sources.list.d/discordos-mint.list"
+  grep -aq 'packages.linuxmint.com/ faye main' "$mnt/etc/apt/sources.list.d/discordos-mint.list"
 check "Linux Mint signing key is installed" \
   test -s "$mnt/etc/apt/trusted.gpg.d/discordos-mint.key.gpg"
 check "slick-greeter uses the DiscordOS wallpaper" \
