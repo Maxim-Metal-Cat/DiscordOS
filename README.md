@@ -63,7 +63,8 @@ sudo dd if=DiscordOS-3.6.1-amd64.iso of=/dev/sdX bs=4M status=progress oflag=syn
 
 Как установить систему на диск:
 
-1. Загрузитесь с ISO и в меню выберите **«Start installer»** (или `Advanced options` → установка).
+1. Загрузитесь с ISO и в меню выберите **«Start installer»** (третий пункт: `Live system`,
+   `Live system fail-safe`, `Start installer`; подробнее — `Advanced install options`).
 2. Ответьте на обычные вопросы установщика Debian (текстовый интерфейс): язык, раскладка, сеть
    (можно пропустить), разметка диска, загрузчик GRUB, имя компьютера, пароль root и пользователь.
 3. Установщик (live-installer) скопирует систему DiscordOS с образа на диск.
@@ -74,8 +75,8 @@ sudo dd if=DiscordOS-3.6.1-amd64.iso of=/dev/sdX bs=4M status=progress oflag=syn
 5. Перезагрузитесь, войдите созданным пользователем в консоли на tty1 — запустится рабочий стол
    DiscordOS (на весь экран, Chromium kiosk).
 
-Автоматическая установка без вопросов (для виртуальных машин и тестов): в меню загрузки нажмите
-**TAB** на пункте установщика и допишите в конец строки ядра
+Автоматическая установка без вопросов (для виртуальных машин и тестов): в меню загрузки выберите
+**Start installer** (↓ два раза), нажмите **TAB** и допишите в конец строки ядра
 `preseed/file=/cdrom/preseed.cfg auto=true priority=critical` — установщик возьмёт ответы из
 [`iso/preseed.cfg`](iso/preseed.cfg) (язык en_US, пользователь `discordos` / `discordos`, GRUB на
 первый диск, Discord установить) и **сотрёт первый жёсткий диск (`/dev/sda`) без подтверждения**.

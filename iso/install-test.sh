@@ -5,7 +5,7 @@
 # disk on the host and checks what ended up in the installed system.
 #
 # Usage: iso/install-test.sh <iso> <outdir>
-# Env: INSTALL_TIMEOUT seconds (default 2400), SHOT_INTERVAL seconds (default 30).
+# Env: INSTALL_TIMEOUT seconds (default 2100), SHOT_INTERVAL seconds (default 30).
 # Needs: qemu-system-x86_64, imagemagick (convert), sfdisk, and sudo if not root.
 set -euo pipefail
 
@@ -13,8 +13,11 @@ iso=$(readlink -f "$1")
 out="$2"
 timeout_s="${INSTALL_TIMEOUT:-2100}"
 shot_every="${SHOT_INTERVAL:-30}"
-# Appended to the installer's kernel command line (boot menu: Down, Tab).
-preseed_args="preseed/file=/cdrom/preseed.cfg auto=true priority=critical"
+# Appended to the "Start installer" kernel command line (3rd menu entry, so
+# Down, Down, Tab). ttyS0 comes first and tty0 last: the kernel log goes to
+# both, but /dev/console stays the VGA terminal, so the installer UI is still
+# what the screenshots show.
+preseed_args="preseed/file=/cdrom/preseed.cfg auto=true priority=critical console=ttyS0,115200 console=tty0"
 
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
@@ -74,6 +77,7 @@ type_text() {
       '/') name=slash ;;
       .) name=dot ;;
       =) name=equal ;;
+      ,) name=comma ;;
       *) name="$ch" ;;
     esac
     args+=("sendkey $name")
@@ -93,22 +97,73 @@ shot() {
   fi
 }
 
+# The syslinux menu is vesamenu (graphical): booting switches QEMU from the
+# 720x400 text console to a larger framebuffer. Wait for that instead of
+# guessing a delay, so the keystrokes land in the menu, not in the BIOS.
+menu_ppm="$out/.menu.ppm"
+menu_ready=0
+prev=""
+deadline=$((SECONDS + 90))
+while [ $SECONDS -lt $deadline ]; do
+  if [ -s "$out/serial.log" ]; then
+    echo "install-test: kernel booted before the menu was reached"
+    break
+  fi
+  monitor "screendump $menu_ppm" 2>/dev/null || true
+  sleep 0.4
+  cur=$(awk 'NR==2 {print $1 "x" $2}' "$menu_ppm" 2>/dev/null || true)
+  if [ -n "$cur" ] && [ "$cur" != "720x400" ] && [ "$cur" = "$prev" ]; then
+    menu_ready=1
+    break
+  fi
+  prev="$cur"
+done
+rm -f "$menu_ppm"
+
+if [ "$menu_ready" = 1 ]; then
+  shot 00-boot-menu
+  sleep 1
+  monitor "sendkey down" "sendkey down" "sendkey tab"
+  sleep 1
+  type_text " $preseed_args"
+  shot 01-installer-cmdline
+  monitor "sendkey ret"
+  echo "install-test: started installer with preseed args"
+else
+  shot 00-menu-not-found
+  echo "install-test: boot menu not detected"
+  monitor quit || true
+  sleep 2
+  kill "$(cat "$out/qemu.pid")" 2>/dev/null || true
+  exit 1
+fi
+
+# The installer entry has no serial console by default, so the args we typed
+# add one; the kernel echoes its command line there. Without preseed args the
+# install would wait at the first question for half an hour, so stop early.
+cmdline_ok=0
+for _ in $(seq 1 180); do
+  if LC_ALL=C grep -aq 'Kernel command line:.*preseed/file=' "$out/serial.log" 2>/dev/null; then
+    cmdline_ok=1
+    break
+  fi
+  sleep 1
+done
+if [ "$cmdline_ok" != 1 ]; then
+  shot 02-no-preseed-args
+  echo "install-test: preseed args did not reach the kernel"
+  monitor quit || true
+  sleep 2
+  kill "$(cat "$out/qemu.pid")" 2>/dev/null || true
+  exit 1
+fi
+echo "install-test: installer booted with preseed args"
+
 installed=0
 t=0
 shots=0
 while [ "$t" -lt "$timeout_s" ]; do
-  if [ "$t" -eq 3 ]; then
-    # Boot menu is on screen: pick "Start installer" and extend its cmdline.
-    shot 00-boot-menu
-    monitor "sendkey down"
-    sleep 1
-    monitor "sendkey tab"
-    sleep 1
-    type_text " $preseed_args"
-    shot 01-installer-cmdline
-    monitor "sendkey ret"
-    echo "install-test: started installer with preseed args"
-  elif [ "$t" -gt 3 ] && [ $((t % shot_every)) -eq 0 ]; then
+  if [ "$t" -gt 0 ] && [ $((t % shot_every)) -eq 0 ]; then
     shots=$((shots + 1))
     shot "$(printf 'install-%02d' "$shots")"
     # The postinst writes /var/log/discordos-installer.log with this marker.

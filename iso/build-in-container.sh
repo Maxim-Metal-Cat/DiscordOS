@@ -42,7 +42,7 @@ lb config noauto \
 cp -a "$SRC/iso/package-lists" config/
 cp -a "$SRC/iso/includes.chroot" config/
 # Boot menu waits 15 s (syslinux) / 10 s (GRUB): live desktop is selected by
-# default, "Start installer" is one Down press away.
+# default; the menu is Live, Live fail-safe, Start installer.
 cp -a "$SRC/iso/bootloaders" config/
 cp -a "$SRC/iso/hooks" config/
 mkdir -p config/includes.chroot/usr/share/discordos
