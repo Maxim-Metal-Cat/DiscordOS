@@ -1,7 +1,0 @@
-#!/bin/sh
-# Real Discord session for the installed system (only present when the user
-# ticked "Install Discord" in the installer).
-openbox &
-wm=$!
-trap 'kill "$wm" 2>/dev/null || true' EXIT
-exec discord "$@"

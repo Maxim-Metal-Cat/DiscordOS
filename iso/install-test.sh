@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Unattended end-to-end install test: boots the ISO in QEMU, starts the Debian
 # installer with /cdrom/preseed.cfg (typed into the syslinux command line),
-# lets it install DiscordOS + Discord onto a blank 8 GiB disk, then mounts the
-# disk on the host and checks what ended up in the installed system.
+# lets it install DiscordOS (Debian 12 + XFCE) and the optional Discord onto a
+# blank 8 GiB disk, then mounts the disk on the host and checks the result.
 #
 # Usage: iso/install-test.sh <iso> <outdir>
 # Env: INSTALL_TIMEOUT seconds (default 2100), SHOT_INTERVAL seconds (default 30).
@@ -11,7 +11,7 @@ set -euo pipefail
 
 iso=$(readlink -f "$1")
 out="$2"
-timeout_s="${INSTALL_TIMEOUT:-2100}"
+timeout_s="${INSTALL_TIMEOUT:-2700}"
 shot_every="${SHOT_INTERVAL:-30}"
 # Appended to the "Start installer" kernel command line (3rd menu entry, so
 # Down, Down, Tab). No console= here: with a serial console in the cmdline
@@ -180,8 +180,8 @@ done
 
 if [ "$installed" = 1 ]; then
   # The postinst marker appears before finish-install, which still runs
-  # update-initramfs and reboots into the installed system (its tty1 launcher
-  # asks 1 = web desktop / 2 = real Discord). Give that time and photograph it.
+  # update-initramfs and reboots into the installed system (GRUB, then the
+  # lightdm login screen of the XFCE desktop). Give that time and photograph it.
   for i in 1 2 3 4 5 6 7 8 9 10; do
     sleep 60
     shot "9$((i % 10))-after-install-${i}min"
@@ -242,14 +242,20 @@ check "/usr/bin/discord symlink exists" test -L "$mnt/usr/bin/discord"
 check "/usr/share/discord/discord exists" test -f "$mnt/usr/share/discord/discord"
 check "systemctl was restored (ELF, not the install stub)" \
   sh -c '! head -c 2 "$1" | grep -q "#!"' sh "$mnt/usr/bin/systemctl"
-check "installed system has the DiscordOS kiosk launcher" \
-  test -x "$mnt/usr/local/bin/discordos-kiosk"
-check "installed system has the real Discord launcher" \
-  test -x "$mnt/usr/local/bin/discordos-discord"
-check "installed system has the tty1 choice script" \
-  test -f "$mnt/etc/profile.d/zz-discordos-kiosk.sh"
-check "installed system has /usr/share/discordos/index.html" \
-  test -s "$mnt/usr/share/discordos/index.html"
+check "discord menu entry is installed" \
+  test -s "$mnt/usr/share/applications/discord.desktop"
+check "dpkg: lightdm installed" \
+  awk -v RS= '/^Package: lightdm$/ && /Status: install ok installed/' "$mnt/var/lib/dpkg/status"
+check "dpkg: xfce4 installed" \
+  awk -v RS= '/^Package: xfce4$/ && /Status: install ok installed/' "$mnt/var/lib/dpkg/status"
+check "dpkg: chromium installed" \
+  awk -v RS= '/^Package: chromium$/ && /Status: install ok installed/' "$mnt/var/lib/dpkg/status"
+check "XFCE session is present" \
+  test -x "$mnt/usr/bin/xfce4-session"
+check "lightdm does not autologin the live user" \
+  sh -c '! grep -Eq "^[[:space:]]*autologin-user=user" "$1"' sh "$mnt/etc/lightdm/lightdm.conf"
+check "no leftover kiosk files in the installed system" \
+  sh -c 'test ! -e "$1/usr/share/discordos/index.html" && test ! -e "$1/etc/profile.d/zz-discordos-kiosk.sh"' sh "$mnt"
 check "user discordos exists" \
   grep -aq '^discordos:' "$mnt/etc/passwd"
 check "GRUB is installed" test -s "$mnt/boot/grub/grub.cfg"

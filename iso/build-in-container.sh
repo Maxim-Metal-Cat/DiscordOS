@@ -33,22 +33,18 @@ lb config noauto \
   --debian-installer live \
   --debian-installer-gui false \
   --memtest none \
-  --iso-application "DiscordOS 6.22 Blurple" \
+  --iso-application "DiscordOS 6.22" \
   --iso-volume "DISCORDOS_6_22" \
   --iso-publisher "DiscordOS" \
   --bootappend-live "boot=live components console=tty0 console=ttyS0,115200"
 
-# Rootfs overlay from the repo plus the current index.html.
+# The root filesystem is stock Debian bookworm with XFCE (iso/package-lists);
+# there is no project overlay in the chroot.
 cp -a "$SRC/iso/package-lists" config/
-cp -a "$SRC/iso/includes.chroot" config/
 # Boot menu waits 15 s (syslinux) / 10 s (GRUB): live desktop is selected by
 # default; the menu is Live, Live fail-safe, Start installer.
 cp -a "$SRC/iso/bootloaders" config/
 cp -a "$SRC/iso/hooks" config/
-mkdir -p config/includes.chroot/usr/share/discordos
-cp "$SRC/index.html" config/includes.chroot/usr/share/discordos/index.html
-chmod 0755 config/includes.chroot/usr/local/bin/discordos-kiosk \
-  config/includes.chroot/usr/local/bin/discordos-discord
 # Unattended-install preseed; optional, the interactive installer ignores it.
 mkdir -p config/includes.binary
 cp "$SRC/iso/preseed.cfg" config/includes.binary/preseed.cfg

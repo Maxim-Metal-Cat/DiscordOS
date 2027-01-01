@@ -5,7 +5,6 @@ on:
   push:
     branches: [main]
     paths:
-      - index.html
       - iso/**
       - .github/workflows/iso.yml
 
@@ -18,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build bootable ISO (Debian bookworm + Chromium kiosk)
+    name: Build bootable ISO (Debian bookworm + XFCE)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -57,7 +56,7 @@ jobs:
     name: Boot ISO in QEMU and capture screenshots
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -73,7 +72,7 @@ jobs:
 
       - name: Boot and screenshot
         env:
-          SMOKE_SHOTS: 30
+          SMOKE_SHOTS: 45
         run: bash iso/smoke-test.sh out/DiscordOS-6.22-amd64.iso shots
 
       - uses: actions/upload-artifact@v4
@@ -87,7 +86,7 @@ jobs:
     name: Install DiscordOS to disk unattended (QEMU) and check the result
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 

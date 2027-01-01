@@ -24,7 +24,7 @@ else
 fi
 
 qemu-system-x86_64 \
-  -m 2048 -smp 2 "${accel[@]}" \
+  -m 3072 -smp 2 "${accel[@]}" \
   -cdrom "$iso" -boot d -no-reboot \
   -display none -vga std \
   -monitor "unix:$mon,server,nowait" \

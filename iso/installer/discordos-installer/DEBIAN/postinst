@@ -4,6 +4,17 @@
 set -e
 . /usr/share/debconf/confmodule
 
+# In the live session live-config turns on lightdm autologin for the live user
+# ("user"), and live-installer copies that edited lightdm.conf to the disk.
+# The installed system has no "user" account, so turn autologin back off and
+# boot to the normal login screen.
+if [ -f /target/etc/lightdm/lightdm.conf ]; then
+    sed -i -E \
+        -e 's|^autologin-user=.*$|#autologin-user=|' \
+        -e 's|^autologin-user-timeout=.*$|#autologin-user-timeout=0|' \
+        /target/etc/lightdm/lightdm.conf || true
+fi
+
 db_input high discordos/install-discord || true
 db_go || true
 db_get discordos/install-discord || true

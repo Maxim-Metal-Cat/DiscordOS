@@ -1,11 +1,36 @@
-chromium
-dbus-x11
-fonts-dejavu-core
-openbox
-x11-xserver-utils
-xinit
+# Root filesystem of the live image. This is the same system that the
+# installer copies to the disk, so everything the desktop needs is here.
+# These packages also form the local package pool the installer takes Discord from.
+
+## Desktop: standard XFCE on X11 with lightdm
+desktop-base
+lightdm
+xfce4
+xfce4-terminal
+mousepad
+ristretto
+thunar
+thunar-volman
+thunar-archive-plugin
+xfce4-notifyd
+xfce4-power-manager
+xfce4-pulseaudio-plugin
+pulseaudio
+network-manager
+network-manager-gnome
 xserver-xorg
-xserver-xorg-legacy
+dbus-x11
+sudo
+
+## Browser
+chromium
+
+## Fonts
+fonts-dejavu-core
+fonts-liberation
+
+## Runtime libraries of the official Discord .deb (1.0.177), so that its
+## dependencies resolve offline from the installation media
 libasound2
 libatk1.0-0
 libatk-bridge2.0-0
