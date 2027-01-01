@@ -1,0 +1,8 @@
+chromium
+dbus-x11
+fonts-dejavu-core
+openbox
+x11-xserver-utils
+xinit
+xserver-xorg
+xserver-xorg-legacy

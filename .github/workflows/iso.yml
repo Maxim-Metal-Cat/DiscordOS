@@ -1,0 +1,82 @@
+name: ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - iso/**
+      - .github/workflows/iso.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iso-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build bootable ISO (Debian bookworm + Chromium kiosk)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build with live-build inside debian:bookworm
+        run: |
+          mkdir -p out
+          docker run --rm --privileged \
+            -v "$PWD":/work -w /work \
+            -e DEBIAN_FRONTEND=noninteractive \
+            debian:bookworm bash iso/build-in-container.sh
+
+      - name: Show checksum
+        run: |
+          ls -lh out
+          cat out/sha256.txt
+          {
+            echo '### DiscordOS 6.22 amd64 ISO'
+            echo '```'
+            cat out/sha256.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: discordos-6.22-amd64-iso
+          path: |
+            out/DiscordOS-6.22-amd64.iso
+            out/sha256.txt
+            out/build.log
+          compression-level: 0
+          retention-days: 30
+
+  smoke:
+    name: Boot ISO in QEMU and capture screenshots
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: discordos-6.22-amd64-iso
+          path: out
+
+      - name: Install QEMU and ImageMagick
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-system-x86 imagemagick
+
+      - name: Boot and screenshot
+        run: bash iso/smoke-test.sh out/DiscordOS-6.22-amd64.iso shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iso-boot-screenshots
+          path: shots/
+          retention-days: 14
