@@ -1,0 +1,104 @@
+name: Debug live desktop (serial diagnostics)
+
+on: workflow_dispatch
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Download ISO of run 53175827242
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/dbg/iso
+          gh run download 53175827242 -R "$GITHUB_REPOSITORY" -n discordos-6.22-amd64-iso -D /tmp/dbg/iso
+          ls -l /tmp/dbg/iso
+          apt-get install -y -q expect >/dev/null 2>&1 || true
+          command -v expect || echo "no expect"
+      - name: Boot ISO and collect diagnostics over serial console
+        run: |
+          set -x
+          iso=$(ls /tmp/dbg/iso/*.iso | head -1)
+          rm -f /tmp/dbg/serial.sock
+          qemu-system-x86_64 \
+            -m 3072 -smp 2 -accel tcg,thread=multi -cpu max \
+            -cdrom "$iso" -boot d -no-reboot \
+            -display none -vga std \
+            -serial unix:/tmp/dbg/serial.sock,server=on,wait=off \
+            -daemonize -pidfile /tmp/dbg/qemu.pid
+          python3 - <<'PY' > /tmp/dbg/diag.txt 2>&1 || true
+import socket, time, sys, re
+s = socket.socket(socket.AF_UNIX)
+for i in range(60):
+    try:
+        s.connect('/tmp/dbg/serial.sock'); break
+    except Exception:
+        time.sleep(1)
+s.setblocking(False)
+buf = b''
+def pump(t):
+    global buf
+    end = time.time() + t
+    while time.time() < end:
+        try:
+            d = s.recv(65536)
+            if not d: break
+            buf += d
+            sys.stdout.write(d.decode(errors='replace')); sys.stdout.flush()
+        except BlockingIOError:
+            time.sleep(0.2)
+        except Exception:
+            time.sleep(0.2)
+def wait_for(pat, timeout):
+    global buf
+    end = time.time() + timeout
+    while time.time() < end:
+        pump(1)
+        if re.search(pat.encode(), buf):
+            return True
+    return False
+def send(cmd, wait=1):
+    s.sendall(cmd.encode())
+    pump(wait)
+def reject_login():
+    global buf
+    buf = b''
+    if not wait_for(r'login:', 300):
+        print('NO LOGIN PROMPT'); return False
+    send('user\r', 6)
+    if re.search(rb'Password:', buf):
+        send('\r', 4)
+    if re.search(rb'assword|incorrect', buf):
+        print('password prompt appeared')
+    pump(3)
+    send('\r', 1)
+    send('echo II_AM_IN_$(id -u)\r', 4)
+    return b'II_AM_IN_' in buf
+ok = reject_login()
+if not ok:
+    print('==== trying root ====')
+    reject_login()
+cmds = r'''
+echo ===ID===; id
+echo ===UPTIME===; uptime
+echo ===PS===; ps -eo pid,user,pcpu,pmem,args --sort=-pcpu | head -40
+echo ===XSESS===; ls -la ~/.xsession-errors* 2>&1; tail -n 120 ~/.xsession-errors 2>&1
+echo ===XORGLOG===; grep -nE "\((EE|WW)\)|glx|GLX|DRI|modesetting|swrast|llvmpipe|clutter|cogl" /var/log/Xorg.0.log 2>&1 | head -60
+echo ===GLXINFO===; DISPLAY=:0 LIBGL_DEBUG=verbose glxinfo -B 2>&1 | head -40
+echo ===XRANDR===; DISPLAY=:0 xrandr 2>&1 | head -10
+echo ===LIGHTDM===; tail -n 60 /var/log/lightdm/lightdm.log 2>&1
+echo ===SEATLOG===; ls /var/log/lightdm/ 2>&1; tail -n 40 /var/log/lightdm/seat0-greeter.log 2>&1; tail -n 60 /var/log/lightdm/x-0-greeter.log 2>&1
+echo ===DONE_DIAG===
+'''
+for line in cmds.strip().split('\n'):
+    send(line + '\r', 3)
+pump(8)
+print('DIAG DONE')
+PY
+          tail -n 400 /tmp/dbg/diag.txt
+          kill "$(cat /tmp/dbg/qemu.pid)" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-diag
+          path: /tmp/dbg/diag.txt
