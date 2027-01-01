@@ -140,11 +140,57 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;color:var(--muted);text-align:center;font-size:15px}
 .empty .ico{width:52px;height:52px;color:var(--line)}
 
+/* ---------- Discord ---------- */
+.dc{flex:1;display:flex;min-height:0;background:var(--bg);font-size:15px}
+.dc-rail{flex:none;width:64px;background:var(--bg4);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0;overflow-y:auto}
+.dc-srv{position:relative;flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:#313338;font-weight:700;font-size:12px;letter-spacing:.02em;color:var(--c)}
+.dc-srv:hover{background:#3b3d44}
+.dc-srv.on{background:#3b3d44;border-radius:12px}
+.dc-srv.on::before{content:"";position:absolute;left:-6px;top:50%;transform:translateY(-50%);width:4px;height:26px;border-radius:0 4px 4px 0;background:#fff}
+.dc-chans{flex:none;width:196px;background:var(--bg2);display:flex;flex-direction:column;min-height:0;overflow-y:auto;padding:10px 8px}
+.dc-srvname{font-weight:700;font-size:15px;padding:2px 8px 8px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.dc-cat{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:4px 8px}
+.dc-chan{display:block;width:100%;text-align:left;min-height:44px;padding:0 8px;border-radius:6px;font-size:15px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc-chan:hover{background:rgba(255,255,255,.05);color:var(--text)}
+.dc-chan.on{background:rgba(255,255,255,.08);color:#fff}
+.dc-main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.dc-head{flex:none;display:flex;align-items:center;gap:6px;min-height:48px;padding:0 12px;border-bottom:1px solid #1b1c1f}
+.dc-head .ico{width:20px;height:20px;color:var(--muted)}
+.dc-pick{flex:none;min-height:44px;max-width:60%;background:none;border:0;color:#fff;font:700 16px var(--sans);cursor:pointer;padding:0 2px}
+.dc-pick option{background:var(--bg2);color:var(--text);font-weight:400}
+.dc-topic{flex:1;min-width:0;padding-left:12px;margin-left:6px;border-left:1px solid var(--line);color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc-msgs{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:2px;user-select:text}
+.dc-msg{display:flex;gap:10px;padding:6px 4px;border-radius:6px}
+.dc-msg:hover{background:rgba(255,255,255,.03)}
+.dc-av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:16px;color:#111214;background:#313338}
+.dc-msg.me .dc-av{background:var(--accent);color:#111214}
+.dc-body{min-width:0;flex:1}
+.dc-meta{display:flex;align-items:baseline;gap:8px}
+.dc-meta b{font-size:15px;font-weight:600}
+.dc-msg.me .dc-meta b{color:#a5b4fc}
+.dc-meta time{font-size:12px;color:var(--muted)}
+.dc-text{margin-top:2px;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+.dc-form{flex:none;display:flex;gap:8px;align-items:center;padding:10px 12px}
+.dc-input{flex:1;min-width:0;height:44px;padding:0 14px;border:0;border-radius:8px;background:var(--bg2);color:#fff;font:15px var(--sans);user-select:text}
+.dc-input::placeholder{color:var(--muted);opacity:1}
+.dc-send{flex:none;width:44px;height:44px;border-radius:8px;display:grid;place-items:center;background:var(--accent);color:#111214}
+.dc-send:hover{filter:brightness(1.08)}
+
+/* ---------- уведомление ---------- */
+#toast{position:absolute;right:16px;bottom:16px;z-index:70;display:flex;align-items:center;gap:12px;max-width:min(360px,calc(100% - 32px));padding:10px 14px;border-radius:12px;background:var(--bg3);border:1px solid var(--line);box-shadow:0 14px 44px rgba(0,0,0,.55);text-align:left;color:var(--text)}
+#toast[hidden]{display:none}
+#toast .ico{width:28px;height:28px;color:var(--accent)}
+#toast b{display:block;font-size:15px}
+#toast small{display:block;font-size:13px;color:var(--muted)}
+
 /* ---------- выключение ---------- */
 #off{position:fixed;inset:0;z-index:300;background:#000;color:#6d7178;display:none;place-items:center;text-align:center;padding:24px;font-size:15px;cursor:pointer}
 #off.on{display:grid}
 
 @media (max-width:640px){
+  .dc-chans{display:none}
+  .dc-rail{width:56px}
+  .dc-srv.on::before{left:-4px;width:3px}
   .win-bar{height:48px}
   .win-ctl button{width:44px;height:44px}
   #start-btn span{display:none}
@@ -161,6 +207,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 <div id="desktop">
   <main id="workspace" aria-label="Рабочий стол">
     <div id="desk-icons"></div>
+    <button id="toast" type="button" aria-live="polite" hidden></button>
   </main>
   <div id="start-menu" role="menu" aria-label="Приложения"></div>
   <footer id="panel">
@@ -181,6 +228,8 @@ const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls)
 /* ---------- иконки (24×24) ---------- */
 const ICO = {
   logo: '<rect x="1" y="1" width="22" height="22" rx="6.5" fill="var(--accent)" stroke="none"/><path d="M5.2 9.2A3.2 3.2 0 0 1 8.4 6h7.2a3.2 3.2 0 0 1 3.2 3.2v4.6a3.2 3.2 0 0 1-3.2 3.2h-4.1L8 19.6V17a3.2 3.2 0 0 1-2.8-3.2z" fill="#fff" stroke="none"/><circle cx="9.4" cy="11.4" r="1.15" fill="var(--accent)" stroke="none"/><circle cx="12" cy="11.4" r="1.15" fill="var(--accent)" stroke="none"/><circle cx="14.6" cy="11.4" r="1.15" fill="var(--accent)" stroke="none"/>',
+  discord: '<path d="M5.2 9.2A3.2 3.2 0 0 1 8.4 6h7.2a3.2 3.2 0 0 1 3.2 3.2v4.6a3.2 3.2 0 0 1-3.2 3.2h-4.1L8 19.6V17a3.2 3.2 0 0 1-2.8-3.2z"/><circle cx="9.4" cy="11.4" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="11.4" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.6" cy="11.4" r="1.1" fill="currentColor" stroke="none"/>',
+  send: '<path d="M4 11.5L20 4l-6.5 16-3.2-6.8z"/><path d="M10.3 13.2L20 4"/>',
   term: '<rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M6.5 10l3 2.5-3 2.5"/><path d="M12.5 15h5"/>',
   files: '<path d="M3 7.5A2 2 0 0 1 5 5.5h4.6l2 2H19a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
@@ -230,6 +279,8 @@ const BOOT_LINES = [
   '[  OK  ] Started Files Service.',
   '[  OK  ] Started Terminal Service.',
   '[  OK  ] Started Notepad Service.',
+  '[  OK  ] Started Package Installation Service.',
+  '[  OK  ] Установлен пакет discord-1.0.0 из дистрибутива DiscordOS.',
   '[  OK  ] Reached target Graphical Interface.',
 ];
 const BOOT_LOG = BOOT_LINES.join('\n') + '\n';
@@ -291,6 +342,7 @@ function systemInfo() {
     ['Оболочка', 'dshell 1.0'],
     ['Рабочий стол', 'DiscordOS Shell (HTML/CSS/JS)'],
     ['Терминал', 'DiscordTerm'],
+    ['Пакет Discord', '1.0.0 (установлен с системой)'],
     ['CPU', cores ? plural(cores, 'ядро', 'ядра', 'ядер') : '—'],
     ['Экран', screen.width + '×' + screen.height],
     ['Язык', navigator.language],
@@ -299,7 +351,7 @@ function systemInfo() {
 
 /* ---------- окна ---------- */
 const APPS = {};
-const ORDER = ['terminal', 'files', 'notepad', 'settings', 'about', 'trash'];
+const ORDER = ['discord', 'terminal', 'files', 'notepad', 'settings', 'about', 'trash'];
 const wins = new Map();
 let zTop = 20, cascade = 0;
 
@@ -332,6 +384,7 @@ function openApp(id) {
   if (existing) { if (existing.min) setMin(existing, false); else focusWin(existing); return existing; }
   const app = APPS[id];
   if (!app) return null;
+  hideToast(); // уведомление не должно перекрывать окно
   const ws = $('#workspace').getBoundingClientRect();
   const winEl = el('section', 'win');
   winEl.dataset.app = id;
@@ -420,6 +473,7 @@ window.addEventListener('resize', () => {
 let bootDone = false;
 function boot() {
   const b = $('#boot');
+  hideToast();
   $('#desktop').classList.remove('on');
   b.classList.remove('done');
   b.removeAttribute('aria-hidden');
@@ -436,6 +490,7 @@ function boot() {
     b.classList.add('done');
     b.setAttribute('aria-hidden', 'true');
     $('#desktop').classList.add('on');
+    showToast();
     b.removeEventListener('click', skip);
     document.removeEventListener('keydown', skip);
   };
@@ -463,6 +518,7 @@ function powerOff() {
   [...wins.values()].forEach(closeWin);
   cascade = 0;
   toggleMenu(false);
+  hideToast();
   $('#desktop').classList.remove('on');
   $('#boot').classList.add('done');
   const off = $('#off');
@@ -514,6 +570,18 @@ function buildShell() {
     '<button class="sm-power" data-act="poweroff">' + icon('power') + '<span>Выключение</span></button></div>';
 }
 
+/* уведомление о предустановленном Discord */
+const toast = $('#toast');
+toast.innerHTML = icon('discord') + '<span><b>Discord установлен</b><small>Установлен вместе с DiscordOS 6.22 — открыть чат</small></span>';
+let toastTimer = 0;
+function hideToast() { clearTimeout(toastTimer); toast.hidden = true; }
+function showToast() {
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 8000);
+}
+toast.addEventListener('click', () => { hideToast(); openApp('discord'); });
+
 /* ---------- терминал ---------- */
 const HELP = [
   'Команды:',
@@ -528,7 +596,7 @@ const HELP = [
   '  whoami               имя пользователя',
   '  date                 дата и время',
   '  open <приложение>    ' + ORDER.join(', '),
-  '  discord              о проекте',
+  '  discord              о приложении и проекте',
   '  clear                очистить экран',
   '  reboot / poweroff    перезагрузка и выключение',
   '  exit                 закрыть терминал',
@@ -612,7 +680,8 @@ function renderTerminal(body, w) {
       case 'poweroff':
       case 'shutdown': print('Выключение…', 't-dim'); setTimeout(powerOff, 250); break;
       case 'discord':
-        print('DiscordOS — фанатская тема оформления рабочего стола.\nНе связана с Discord Inc. Discord® — торговая марка Discord Inc.');
+        print('Discord 1.0.0 установлен в составе DiscordOS 6.22 — открыть: open discord', 't-ok');
+        print('DiscordOS — фанатская тема оформления рабочего стола.\nНе связана с Discord Inc. Discord® — торговая марка Discord Inc.', 't-dim');
         break;
       case 'exit': return 'exit';
       default: print(name + ': команда не найдена. Введите help.', 't-err');
@@ -723,6 +792,154 @@ function renderNotepad(body) {
   setTimeout(() => ta.focus(), 0);
 }
 
+/* ---------- Discord ---------- */
+const DC_KEY = 'discordos.discord.v1';
+const DC_SERVERS = [
+  { id: 'discordos', name: 'DiscordOS', short: 'DS', color: '#9aa3ff', channels: [
+    { id: 'general', name: 'общий', topic: 'Всё о DiscordOS 6.22 «Blurple»', seed: [
+      { u: 'Система', c: '#57f287', t: 'Discord 1.0.0 установлен вместе с дистрибутивом. Ярлык уже на рабочем столе.', ago: 42 },
+      { u: 'Аня', c: '#ff9bb3', t: 'Ого, теперь и в DiscordOS есть свой Discord?', ago: 29 },
+      { u: 'Марк', c: '#00a8fc', t: 'Ага. Терминал, файлы, блокнот — и чат в комплекте.', ago: 17 },
+    ] },
+    { id: 'news', name: 'объявления', topic: 'Новости DiscordOS', seed: [
+      { u: 'Система', c: '#57f287', t: 'Вышло обновление 6.22 «Blurple»: тёмная тема, акценты в настройках и приложение Discord в дистрибутиве.', ago: 180 },
+    ] },
+    { id: 'help', name: 'помощь', topic: 'Спросите, если что-то не работает', seed: [
+      { u: 'Система', c: '#57f287', t: 'Подсказка: в терминале наберите help, а чтобы открыть этот чат — open discord.', ago: 95 },
+    ] },
+    { id: 'offtopic', name: 'флудилка', topic: 'Свободное общение', seed: [
+      { u: 'Игорь', c: '#faa61a', t: 'Какой любимый цвет? У меня бёрпл.', ago: 61 },
+    ] },
+  ] },
+  { id: 'dev', name: 'Разработка', short: 'DEV', color: '#57f287', channels: [
+    { id: 'chat', name: 'разработка', topic: 'Всё, что связано с кодом', seed: [
+      { u: 'Марк', c: '#00a8fc', t: 'DiscordOS — это один index.html, без сборки и зависимостей.', ago: 33 },
+    ] },
+    { id: 'bugs', name: 'баги', topic: 'Нашли баг — напишите сюда', seed: [
+      { u: 'Аня', c: '#ff9bb3', t: 'Если что-то сломалось, перезагрузка через меню «Пуск» помогает.', ago: 74 },
+    ] },
+  ] },
+  { id: 'games', name: 'Игры', short: 'GM', color: '#faa61a', channels: [
+    { id: 'games', name: 'игры', topic: 'Во что поиграть?', seed: [
+      { u: 'Игорь', c: '#faa61a', t: 'Кто-нибудь идёт вечером в кооп?', ago: 48 },
+    ] },
+  ] },
+  { id: 'music', name: 'Музыка', short: 'MU', color: '#ff8fa3', channels: [
+    { id: 'music', name: 'музыка', topic: 'Что играет в наушниках?', seed: [
+      { u: 'Аня', c: '#ff9bb3', t: 'Собрала плейлист для работы — сплошной synthwave.', ago: 26 },
+    ] },
+  ] },
+];
+const DC = { srv: 0, chan: 0 };
+let dcSaved = {};
+try {
+  const v = JSON.parse(localStorage.getItem(DC_KEY) || '{}');
+  if (v && typeof v === 'object' && !Array.isArray(v)) dcSaved = v;
+} catch {}
+const dcTime = d => d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+const dcChannelKey = (srv, ch) => srv.id + '/' + ch.id;
+function dcSave() { try { localStorage.setItem(DC_KEY, JSON.stringify(dcSaved)); } catch {} }
+function dcMessages(srv, ch) {
+  const now = Date.now();
+  const out = ch.seed.map(m => ({ u: m.u, c: m.c, t: m.t, ts: dcTime(new Date(now - m.ago * 60000)) }));
+  const saved = dcSaved[dcChannelKey(srv, ch)];
+  if (Array.isArray(saved)) saved.forEach(m => {
+    if (m && typeof m.t === 'string' && typeof m.ts === 'string') out.push({ u: 'lemon', t: m.t, ts: m.ts, me: true });
+  });
+  return out;
+}
+function renderDiscord(body) {
+  const root = el('div', 'dc');
+  root.innerHTML =
+    '<nav class="dc-rail" aria-label="Серверы"></nav>' +
+    '<div class="dc-chans"><div class="dc-srvname"></div><div class="dc-cat">Текстовые каналы</div><div class="dc-list"></div></div>' +
+    '<div class="dc-main">' +
+      '<header class="dc-head"><select class="dc-pick" aria-label="Канал"></select><span class="dc-topic"></span></header>' +
+      '<div class="dc-msgs" role="log" aria-live="polite" aria-label="Сообщения"></div>' +
+      '<form class="dc-form"><input class="dc-input" maxlength="500" autocomplete="off" aria-label="Сообщение"><button class="dc-send" type="submit" aria-label="Отправить" title="Отправить">' + icon('send') + '</button></form>' +
+    '</div>';
+  body.append(root);
+  const rail = root.querySelector('.dc-rail'), srvName = root.querySelector('.dc-srvname'), list = root.querySelector('.dc-list');
+  const pick = root.querySelector('.dc-pick'), topic = root.querySelector('.dc-topic'), msgs = root.querySelector('.dc-msgs');
+  const form = root.querySelector('.dc-form'), input = root.querySelector('.dc-input');
+  const srv = () => DC_SERVERS[DC.srv];
+  const ch = () => srv().channels[DC.chan];
+
+  function drawRail() {
+    rail.innerHTML = '';
+    DC_SERVERS.forEach((s, i) => {
+      const b = el('button', 'dc-srv' + (i === DC.srv ? ' on' : ''), '<span>' + esc(s.short) + '</span>');
+      b.type = 'button';
+      b.title = s.name;
+      b.setAttribute('aria-label', 'Сервер ' + s.name);
+      if (i === DC.srv) b.setAttribute('aria-current', 'true');
+      b.style.setProperty('--c', s.color);
+      b.addEventListener('click', () => { if (DC.srv !== i) { DC.srv = i; DC.chan = 0; drawAll(); } });
+      rail.append(b);
+    });
+  }
+  function drawChannels() {
+    srvName.textContent = srv().name;
+    list.innerHTML = '';
+    srv().channels.forEach((c, i) => {
+      const b = el('button', 'dc-chan' + (i === DC.chan ? ' on' : ''), '# ' + esc(c.name));
+      b.type = 'button';
+      if (i === DC.chan) b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', () => { if (DC.chan !== i) { DC.chan = i; drawChannel(); } });
+      list.append(b);
+    });
+  }
+  function drawMessages() {
+    msgs.innerHTML = dcMessages(srv(), ch()).map(m =>
+      '<div class="dc-msg' + (m.me ? ' me' : '') + '">' +
+        '<div class="dc-av" aria-hidden="true"' + (m.me ? '' : ' style="background:' + esc(m.c) + '"') + '>' + esc(m.u.slice(0, 1).toUpperCase()) + '</div>' +
+        '<div class="dc-body">' +
+          '<div class="dc-meta"><b' + (m.me ? '' : ' style="color:' + esc(m.c) + '"') + '>' + esc(m.u) + '</b><time>' + esc(m.ts) + '</time></div>' +
+          '<div class="dc-text">' + esc(m.t) + '</div>' +
+        '</div>' +
+      '</div>').join('');
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+  function drawChannel() {
+    const c = ch();
+    pick.innerHTML = srv().channels.map((x, i) => '<option value="' + i + '"' + (i === DC.chan ? ' selected' : '') + '># ' + esc(x.name) + '</option>').join('');
+    topic.textContent = c.topic;
+    input.placeholder = 'Написать в #' + c.name;
+    list.querySelectorAll('.dc-chan').forEach((b, i) => {
+      b.classList.toggle('on', i === DC.chan);
+      if (i === DC.chan) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    });
+    drawMessages();
+  }
+  function drawAll() { drawRail(); drawChannels(); drawChannel(); }
+
+  if (!(DC.srv >= 0 && DC.srv < DC_SERVERS.length)) DC.srv = 0;
+  if (!(DC.chan >= 0 && DC.chan < srv().channels.length)) DC.chan = 0;
+
+  pick.addEventListener('change', () => {
+    const i = Number(pick.value);
+    DC.chan = i >= 0 && i < srv().channels.length ? i : 0;
+    drawChannel();
+    input.focus();
+  });
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    const key = dcChannelKey(srv(), ch());
+    const saved = Array.isArray(dcSaved[key]) ? dcSaved[key].filter(m => m && typeof m.t === 'string' && typeof m.ts === 'string') : [];
+    saved.push({ t: text, ts: dcTime(new Date()) });
+    dcSaved[key] = saved.slice(-200);
+    dcSave();
+    input.value = '';
+    drawMessages();
+    input.focus();
+  });
+
+  drawAll();
+  setTimeout(() => input.focus(), 0);
+}
+
 /* ---------- настройки ---------- */
 function renderSettings(body) {
   const root = el('div', 'pane');
@@ -783,11 +1000,12 @@ function renderTrash(body) {
 }
 
 /* ---------- запуск ---------- */
+APPS.discord = { title: 'Discord', icon: 'discord', w: 820, h: 540, render: renderDiscord };
 APPS.terminal = { title: 'Терминал', icon: 'term', w: 660, h: 420, render: renderTerminal };
 APPS.files = { title: 'Файлы', icon: 'files', w: 700, h: 450, render: renderFiles };
 APPS.notepad = { title: 'Блокнот', icon: 'notepad', w: 560, h: 420, render: renderNotepad };
 APPS.settings = { title: 'Настройки', icon: 'settings', w: 640, h: 480, render: renderSettings };
-APPS.about = { title: 'О системе', icon: 'about', w: 520, h: 470, render: renderAbout };
+APPS.about = { title: 'О системе', icon: 'about', w: 520, h: 500, render: renderAbout };
 APPS.trash = { title: 'Корзина', icon: 'trash', w: 420, h: 300, render: renderTrash };
 
 applySettings();
