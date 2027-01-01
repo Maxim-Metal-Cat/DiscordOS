@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Unattended end-to-end install test: boots the ISO in QEMU, starts the Debian
 # installer with /cdrom/preseed.cfg (typed into the syslinux command line),
-# lets it install DiscordOS (Debian 12 + XFCE) and the optional Discord onto a
+# lets it install DiscordOS (Debian 12 + Linux Mint Cinnamon desktop) and the
+# optional Discord onto a
 # blank 8 GiB disk, then mounts the disk on the host and checks the result.
 #
 # Usage: iso/install-test.sh <iso> <outdir>
@@ -181,7 +182,7 @@ done
 if [ "$installed" = 1 ]; then
   # The postinst marker appears before finish-install, which still runs
   # update-initramfs and reboots into the installed system (GRUB, then the
-  # lightdm login screen of the XFCE desktop). Give that time and photograph it.
+  # lightdm login screen of the Cinnamon desktop). Give that time and photograph it.
   for i in 1 2 3 4 5 6 7 8 9 10; do
     sleep 60
     shot "9$((i % 10))-after-install-${i}min"
@@ -246,12 +247,18 @@ check "discord menu entry is installed" \
   test -s "$mnt/usr/share/applications/discord.desktop"
 check "dpkg: lightdm installed" \
   awk -v RS= '/^Package: lightdm$/ && /Status: install ok installed/' "$mnt/var/lib/dpkg/status"
-check "dpkg: xfce4 installed" \
-  awk -v RS= '/^Package: xfce4$/ && /Status: install ok installed/' "$mnt/var/lib/dpkg/status"
+check "dpkg: cinnamon installed" \
+  awk -v RS= '/^Package: cinnamon$/ && /Status: install ok installed/' "$mnt/var/lib/dpkg/status"
+check "dpkg: nemo installed" \
+  awk -v RS= '/^Package: nemo$/ && /Status: install ok installed/' "$mnt/var/lib/dpkg/status"
+check "dpkg: slick-greeter installed" \
+  awk -v RS= '/^Package: slick-greeter$/ && /Status: install ok installed/' "$mnt/var/lib/dpkg/status"
 check "dpkg: chromium installed" \
   awk -v RS= '/^Package: chromium$/ && /Status: install ok installed/' "$mnt/var/lib/dpkg/status"
-check "XFCE session is present" \
-  test -x "$mnt/usr/bin/xfce4-session"
+check "Cinnamon session is present" \
+  test -x "$mnt/usr/bin/cinnamon-session"
+check "lightdm starts the Cinnamon session" \
+  grep -aq 'user-session=cinnamon' "$mnt/etc/lightdm/lightdm.conf.d/70-linuxmint.conf"
 check "lightdm does not autologin the live user" \
   sh -c '! grep -Eq "^[[:space:]]*autologin-user=user" "$1"' sh "$mnt/etc/lightdm/lightdm.conf"
 check "no leftover kiosk files in the installed system" \
@@ -259,8 +266,10 @@ check "no leftover kiosk files in the installed system" \
 check "user discordos exists" \
   grep -aq '^discordos:' "$mnt/etc/passwd"
 check "GRUB is installed" test -s "$mnt/boot/grub/grub.cfg"
-check "kernel is installed" \
-  sh -c 'ls "$1"/boot/vmlinuz-* >/dev/null 2>&1' sh "$mnt"
+check "kernel 6.12 is installed" \
+  sh -c 'ls "$1"/boot/vmlinuz-6.12* >/dev/null 2>&1' sh "$mnt"
+check "GRUB boots the 6.12 kernel" \
+  grep -aq 'vmlinuz-6.12' "$mnt/boot/grub/grub.cfg"
 check "multi-user.target.wants exists" \
   test -d "$mnt/etc/systemd/system/multi-user.target.wants"
 check "/etc/os-release says DiscordOS 6.22" \
@@ -271,17 +280,20 @@ check "hostname is discordos" grep -qx 'discordos' "$mnt/etc/hostname"
 check "DiscordOS wallpaper is installed" \
   test -s "$mnt/usr/share/backgrounds/discordos/wallpaper.png"
 check "DiscordOS menu icon is installed" \
-  test -s "$mnt/usr/share/pixmaps/discordos.png"
-check "XFCE backdrop points to the DiscordOS wallpaper" \
-  grep -aq '/usr/share/backgrounds/discordos/wallpaper.png' \
-    "$mnt/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
-check "XFCE panel menu title is DiscordOS" \
-  grep -aq 'value="DiscordOS"' "$mnt/etc/xdg/xfce4/panel/default.xml"
-check "XFCE panel dock has a Discord launcher" \
-  grep -aq 'value="discord.desktop"' "$mnt/etc/xdg/xfce4/panel/default.xml"
-check "lightdm greeter uses the DiscordOS wallpaper" \
+  test -s "$mnt/usr/share/icons/hicolor/256x256/apps/discordos.png"
+check "Mint-Y and the DiscordOS wallpaper are compiled into the GSettings schemas" \
+  sh -c 'grep -aq Mint-Y-Aqua "$1" && grep -aq backgrounds/discordos/wallpaper.png "$1"' sh \
+    "$mnt/usr/share/glib-2.0/schemas/gschemas.compiled"
+check "Cinnamon menu uses the DiscordOS icon" \
+  grep -aq '"default": "discordos"' \
+    "$mnt/usr/share/cinnamon/applets/menu@cinnamon.org/settings-override.json"
+check "Linux Mint repo is kept in the installed system" \
+  grep -aq 'packages.linuxmint.com faye main' "$mnt/etc/apt/sources.list.d/discordos-mint.list"
+check "Linux Mint signing key is installed" \
+  test -s "$mnt/etc/apt/trusted.gpg.d/discordos-mint.key.gpg"
+check "slick-greeter uses the DiscordOS wallpaper" \
   grep -aq '^background=/usr/share/backgrounds/discordos/wallpaper.png' \
-    "$mnt/usr/share/lightdm/lightdm-gtk-greeter.conf.d/99-discordos.conf"
+    "$mnt/etc/lightdm/slick-greeter.conf"
 check "GRUB_DISTRIBUTOR is DiscordOS" \
   grep -aq '^GRUB_DISTRIBUTOR="DiscordOS"' "$mnt/etc/default/grub"
 check "GRUB background is the DiscordOS wallpaper" \

@@ -1,0 +1,2 @@
+# Debian bookworm-backports: source of the 6.12 LTS kernel (discordos-kernel.pref).
+deb http://deb.debian.org/debian bookworm-backports main

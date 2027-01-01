@@ -16,8 +16,8 @@ if [ -f /target/etc/lightdm/lightdm.conf ]; then
 fi
 
 # Name the GRUB menu entry of the installed system "DiscordOS" and give GRUB
-# the DiscordOS background instead of Debian's desktop-base one (grub-installer
-# has already written /etc/default/grub and run update-grub by now).
+# the DiscordOS background (grub-installer has already written
+# /etc/default/grub and run update-grub by now).
 grub_set() {
     if grep -q "^$1=" /target/etc/default/grub; then
         sed -i "s|^$1=.*|$1=\"$2\"|" /target/etc/default/grub

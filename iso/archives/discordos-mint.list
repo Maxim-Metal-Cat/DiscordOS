@@ -1,0 +1,3 @@
+# Linux Mint "faye" (LMDE 6) packages: Cinnamon, Nemo, Mint themes, Mint tools.
+# Signing key: discordos-mint.key (copied from the linuxmint-keyring package).
+deb http://packages.linuxmint.com/ faye main upstream import backport
