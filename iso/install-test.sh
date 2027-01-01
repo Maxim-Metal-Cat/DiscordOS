@@ -263,6 +263,35 @@ check "kernel is installed" \
   sh -c 'ls "$1"/boot/vmlinuz-* >/dev/null 2>&1' sh "$mnt"
 check "multi-user.target.wants exists" \
   test -d "$mnt/etc/systemd/system/multi-user.target.wants"
+check "/etc/os-release says DiscordOS 6.22" \
+  grep -aq '^PRETTY_NAME="DiscordOS 6.22"' "$mnt/etc/os-release"
+check "/etc/lsb-release says DiscordOS 6.22 (Blurple)" \
+  grep -aq '^DISTRIB_DESCRIPTION="DiscordOS 6.22 (Blurple)"' "$mnt/etc/lsb-release"
+check "hostname is discordos" grep -qx 'discordos' "$mnt/etc/hostname"
+check "DiscordOS wallpaper is installed" \
+  test -s "$mnt/usr/share/backgrounds/discordos/wallpaper.png"
+check "DiscordOS menu icon is installed" \
+  test -s "$mnt/usr/share/pixmaps/discordos.png"
+check "XFCE backdrop points to the DiscordOS wallpaper" \
+  grep -aq '/usr/share/backgrounds/discordos/wallpaper.png' \
+    "$mnt/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
+check "XFCE panel menu title is DiscordOS" \
+  grep -aq 'value="DiscordOS"' "$mnt/etc/xdg/xfce4/panel/default.xml"
+check "XFCE panel dock has a Discord launcher" \
+  grep -aq 'value="discord.desktop"' "$mnt/etc/xdg/xfce4/panel/default.xml"
+check "lightdm greeter uses the DiscordOS wallpaper" \
+  grep -aq '^background=/usr/share/backgrounds/discordos/wallpaper.png' \
+    "$mnt/usr/share/lightdm/lightdm-gtk-greeter.conf.d/99-discordos.conf"
+check "GRUB_DISTRIBUTOR is DiscordOS" \
+  grep -aq '^GRUB_DISTRIBUTOR="DiscordOS"' "$mnt/etc/default/grub"
+check "GRUB background is the DiscordOS wallpaper" \
+  grep -aq '^GRUB_BACKGROUND="/usr/share/backgrounds/discordos/wallpaper.png"' "$mnt/etc/default/grub"
+check "GRUB config embeds the DiscordOS background" \
+  grep -aq 'background_image' "$mnt/boot/grub/grub.cfg"
+check "GRUB menu entry says DiscordOS" \
+  grep -aq 'DiscordOS' "$mnt/boot/grub/grub.cfg"
+check "no leftover installer apt source" \
+  test ! -e "$mnt/etc/apt/sources.list.d/discordos-cdrom.list"
 
 "${sudo[@]}" umount "$mnt" || true
 "${sudo[@]}" losetup -d "$loopdev" || true

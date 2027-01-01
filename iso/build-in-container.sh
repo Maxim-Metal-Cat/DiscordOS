@@ -38,9 +38,11 @@ lb config noauto \
   --iso-publisher "DiscordOS" \
   --bootappend-live "boot=live components console=tty0 console=ttyS0,115200"
 
-# The root filesystem is stock Debian bookworm with XFCE (iso/package-lists);
-# there is no project overlay in the chroot.
+# Root filesystem: Debian bookworm + XFCE (iso/package-lists), then the
+# DiscordOS branding overlay (iso/includes.chroot: wallpaper, /etc/os-release,
+# live hostname/user name, XFCE panel and backdrop, lightdm greeter).
 cp -a "$SRC/iso/package-lists" config/
+cp -a "$SRC/iso/includes.chroot" config/includes.chroot
 # Boot menu waits 15 s (syslinux) / 10 s (GRUB): live desktop is selected by
 # default; the menu is Live, Live fail-safe, Start installer.
 cp -a "$SRC/iso/bootloaders" config/
@@ -57,11 +59,15 @@ dpkg-deb --root-owner-group --build config/discordos-installer \
   config/packages.binary/discordos-installer_1.0_all.udeb
 rm -rf config/discordos-installer
 
-# Real Discord client (official .deb, pinned version and checksum), put into
-# the ISO package pool so the installer can install it without network.
-curl -fsSL -o config/packages.binary/discord_1.0.177_amd64.deb \
+# Real Discord client (official .deb, pinned version and checksum). It is
+# installed into the live image (packages.chroot) and also sits in the ISO
+# package pool (packages.binary), so the installer can add it to the installed
+# system straight from the ISO without network.
+mkdir -p config/packages.chroot
+curl -fsSL -o config/packages.chroot/discord_1.0.177_amd64.deb \
   https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.177/Discord.deb
-echo "fa63dab2d34a6c45060930816adb97d32d224f6d02c0e3900231fa6352b60e71  config/packages.binary/discord_1.0.177_amd64.deb" | sha256sum -c -
+echo "fa63dab2d34a6c45060930816adb97d32d224f6d02c0e3900231fa6352b60e71  config/packages.chroot/discord_1.0.177_amd64.deb" | sha256sum -c -
+cp config/packages.chroot/discord_1.0.177_amd64.deb config/packages.binary/
 
 # Build; the log goes to the artifact so a failed run can be diagnosed from GitHub.
 set +x

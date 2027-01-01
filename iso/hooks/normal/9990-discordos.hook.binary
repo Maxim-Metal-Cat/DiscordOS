@@ -1,8 +1,17 @@
 #!/bin/sh
-# Tell the Debian installer to load our extra udeb at boot.
-# Hooks run inside binary/, after binary_disk has written .disk/.
+# Runs inside binary/ after binary_disk and binary_grub_cfg have written their files.
+# 1. Tell the Debian installer to load our extra udeb at boot.
+# 2. Rename live-build's generated GRUB entries ("Live system (amd64)") to DiscordOS.
 set -e
+
 test -d .disk
 touch .disk/udeb_include
 grep -qx discordos-installer .disk/udeb_include || echo discordos-installer >> .disk/udeb_include
 chmod 0644 .disk/udeb_include
+
+if [ -f boot/grub/grub.cfg ]; then
+sed -i \
+-e 's/menuentry "Live system (/menuentry "Run DiscordOS live (/' \
+-e 's/menuentry "Live system, kernel /menuentry "Run DiscordOS live, kernel /' \
+boot/grub/grub.cfg
+fi
